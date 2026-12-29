@@ -38,7 +38,7 @@ def build_html(cfg: dict, roster: dict) -> str:
         "h1{font-size:18pt;margin:0;} .sub{color:#666;font-size:10pt;}"
         "table{border-collapse:collapse;} th{background:%s;font-weight:bold;}"
         "td,th{border:1px solid #9a9a9a;}"
-        "table.roster{font-size:14pt;}"
+        "table.roster{font-size:13pt;border-style:solid;border-color:#7a7a7a;border-collapse:collapse;}"
         "</style></head><body>" % HEAD_BG,
         f"<h1>{e(title)}</h1>",
         "<p class='sub'>Shifts: "
@@ -52,7 +52,7 @@ def build_html(cfg: dict, roster: dict) -> str:
     half = 15
     head = "<th>Day</th><th>Date</th>" + "".join(
         f"<th style='background:{_color(cfg, s['code'])}'>{e(s['name'])}</th>" for s in cfg["shifts"])
-    out.append(f"<table class='roster' width='100%' cellpadding='6' cellspacing='0'><tr>{head}{head}</tr>")
+    out.append(f"<table class='roster' width='100%' border='1' cellpadding='4' cellspacing='0'><tr>{head}{head}</tr>")
 
     def cells(t, last):
         if t > last:  # left half stops at 15; right half has 13-16 days depending on the month
