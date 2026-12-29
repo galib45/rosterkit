@@ -53,24 +53,24 @@ If the problem is infeasible, the app automatically finds a **minimal set of con
 
 ## January 2027 template
 Taken from the roster summary and data.json. Shift hours: Morning 7 h, Night 17 h, Outdoor 6 h.
-The defaults include Khushi's rule: **at most 1 Night per week, weeks running Sat-Fri**.
+The defaults include Doctor A's rule: **at most 1 Night per week, weeks running Sat-Fri**.
 Unavailable/off rules can be either **Leave / day off** or **Not yet joined / apprenticeship**;
 the latter blocks all duty on those days and prorates the doctor's soft workload target to active days.
 
 Preferences are positive rules of type **Prefer assignment (soft)**: choose the doctor(s), shift(s),
 preferred weekdays (or days) and a weight. Each selected day the doctor does not work that shift is
 penalised, so the solver meets as many as it can without breaking hard rules.
-- Khushi prefers Night on Tuesdays (weight 5).
-- Sohan prefers Friday Nights (weight 10); Jan 15 is missed because he is on leave Jan 15-19.
-- Galib prefers Nights on Mon/Wed (weight 5).
+- Doctor A prefers Night on Tuesdays (weight 5).
+- Doctor B prefers Friday Nights (weight 10); Jan 15 is missed because they are on leave Jan 15-19.
+- Doctor C prefers Nights on Mon/Wed (weight 5).
 
-Atiya is sick and Galib actually does her duties. This is modelled with rules rather than locked
+Doctor D is sick and Doctor C actually does their duties. This is modelled with rules rather than locked
 assignments:
-- Atiya: no Nights. Galib: no Nights on Saturdays.
-- **Covered doctor (shared days)**: Atiya + Galib may share a day only as Atiya Morning + Galib Night,
-  or both Outdoor on Saturdays. On Galib's off days Atiya may work. The soft weight (10) minimises
-  Galib's real working days, so the solver aligns Atiya's duties with his.
-- **Group workload**: Galib + Atiya are balanced together as two doctors, so their combined hours sit
+- Doctor D: no Nights. Doctor C: no Nights on Saturdays.
+- **Covered doctor (shared days)**: Doctor D + Doctor C may share a day only as Doctor D Morning + Doctor C Night,
+  or both Outdoor on Saturdays. On Doctor C's off days Doctor D may work. The soft weight (10) minimises
+  Doctor C's real working days, so the solver aligns Doctor D's duties with theirs.
+- **Group workload**: Doctor C + Doctor D are balanced together as two doctors, so their combined hours sit
   inside 2 x the balanced range (e.g. 262-264 h when the others work 131-132 h).
 
 The solver starts from the current/imported roster when one is present, and falls back to finding a
