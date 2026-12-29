@@ -216,6 +216,8 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 
 ## 3. Reimplementation in another language/framework
 
+A detailed guide for the Zig + C wrapper + OR-Tools C++ + CUI route is in [`PORTING-GUIDE-ZIG.md`](PORTING-GUIDE-ZIG.md).
+
 The main constraint is **CP-SAT bindings**: OR-Tools ships official CP-SAT for C++, Python, Java and .NET. There is no mature official JS/Go CP-SAT, so a web frontend would still need a native solver service.
 
 ### Options
