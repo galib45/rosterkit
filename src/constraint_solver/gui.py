@@ -16,17 +16,19 @@ from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QKe
                            QShortcut, QTextDocument)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-    QStyledItemDelegate, QStyleOptionViewItem,
+    QStackedWidget, QStyledItemDelegate, QStyleOptionViewItem,
     QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget,
     QListWidgetItem, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSpinBox, QSplitter, QStyle,
     QTableWidget, QTableWidgetItem, QTabWidget, QTextBrowser, QToolBar, QVBoxLayout, QWidget,
 )
 
 from . import model as m
-from . import importer, pdf_export, report
+from . import importer, pdf_export, recents, report
+from . import project
 from .daypicker import DayPicker
 from .defaults import blank_config, default_config
 from .solver import Solver
+from .welcome import WelcomePage
 
 LOCK = "🔒"
 HIGHLIGHT_COLORS = ["#C2410C", "#1D4ED8"]  # orange, blue (readable on white and pastel cells)
@@ -500,6 +502,24 @@ class ShiftDialog(FormDialog):
         return {"code": self.code.text().strip(), "name": self.name.text().strip(), "hours": self.hours.value()}
 
 
+class MonthDialog(FormDialog):
+    def __init__(self, parent, year, month):
+        super().__init__(parent, "New month")
+        nm = month % 12 + 1
+        self.year = QSpinBox()
+        self.year.setRange(2000, 2100)
+        self.year.setValue(year + (1 if month == 12 else 0))
+        self.month = QComboBox()
+        self.month.addItems(MONTHS)
+        self.month.setCurrentIndex(nm - 1)
+        self.form.addRow("Month", self.month)
+        self.form.addRow("Year", self.year)
+        self.finish()
+
+    def collect(self):
+        return self.year.value(), self.month.currentIndex() + 1
+
+
 # ======================================================================
 # main window
 # ======================================================================
@@ -508,10 +528,13 @@ class _Bridge(QObject):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, path: str | None = None):
+    def __init__(self, path: str | None = None, settings: QSettings | None = None):
         super().__init__()
         self.resize(1320, 840)
-        self.cfg = default_config()
+        self.settings = settings or QSettings("constraint-solver", "Roster Constraint Solver")
+        self.cfg = blank_config()
+        self.project: dict | None = None
+        self.roster_id: str | None = None
         self.path: Path | None = None
         self.dirty = False
         self.busy = False
@@ -535,7 +558,16 @@ class MainWindow(QMainWindow):
         self._actions()
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
-        self.setCentralWidget(self.tabs)
+        self.welcome = WelcomePage()
+        self.welcome.open_path.connect(self.open_project)
+        self.welcome.open_dialog.connect(lambda: self.open_project())
+        self.welcome.new_project.connect(self.new_project)
+        self.welcome.import_data_json.connect(lambda: self.open_project(title="Import roster app data.json"))
+        self.welcome.new_template.connect(self.new_default_cfg)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.welcome)
+        self.pages.addWidget(self.tabs)
+        self.setCentralWidget(self.pages)
         self.tabs.addTab(self._tab_rules(), "Rules")
         self.tabs.addTab(self._tab_doctors(), "Doctors")
         self.tabs.addTab(self._tab_settings(), "Shifts && Coverage")
@@ -544,10 +576,11 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._tab_report(), "Report")
         self.statusBar().showMessage("Ready - press F5 to solve")
 
-        if path:
-            self._load(Path(path))
         self.refresh_all()
         self._reset_history()
+        self._show_welcome()
+        if path:
+            self.open_project(path)
 
     # ------------------------------------------------------------ actions
     def _act(self, text, slot, icon=None, shortcut=None):
@@ -561,17 +594,19 @@ class MainWindow(QMainWindow):
 
     def _actions(self):
         SP = QStyle.StandardPixmap
-        self.a_new = self._act("&New (blank)", self.new_cfg, SP.SP_FileIcon, "Ctrl+N")
-        self.a_new_def = self._act("New from &January 2027 template", self.new_default_cfg, None,
+        self.a_new = self._act("&New project...", self.new_project, SP.SP_FileIcon, "Ctrl+N")
+        self.a_new_def = self._act("New project from &January 2027 template", self.new_default_cfg, None,
                                    "Ctrl+Shift+N")
-        self.a_open = self._act("&Open...", self.open_cfg, SP.SP_DialogOpenButton, "Ctrl+O")
+        self.a_open = self._act("&Open project...", lambda: self.open_project(), SP.SP_DialogOpenButton,
+                                "Ctrl+O")
+        self.a_close = self._act("&Close project", self.close_project, None, "Ctrl+W")
+        self.a_new_month = self._act("New &month...", self.new_month, None, "Ctrl+M")
         self.a_save = self._act("&Save", self.save_cfg, SP.SP_DialogSaveButton, "Ctrl+S")
         self.a_saveas = self._act("Save &as...", lambda: self.save_cfg(True), None, "Ctrl+Shift+S")
         self.a_import = self._act("&Import roster from data.json...", self.import_data_json,
                                   SP.SP_DialogOpenButton, "Ctrl+I")
         self.a_csv = self._act("Export roster &CSV...", self.export_csv, SP.SP_ArrowDown)
         self.a_pdf = self._act("Export roster &PDF...", self.export_pdf, SP.SP_FileDialogContentsView, "Ctrl+P")
-        self.settings = QSettings("constraint-solver", "Roster Constraint Solver")
         self.a_open_pdf = QAction("Open PDF after export", self, checkable=True)
         self.a_open_pdf.setChecked(self.settings.value("open_pdf_after_export", True, type=bool))
         self.a_open_pdf.toggled.connect(lambda on: self.settings.setValue("open_pdf_after_export", on))
@@ -588,11 +623,18 @@ class MainWindow(QMainWindow):
 
         mb = self.menuBar()
         fm = mb.addMenu("&File")
-        for a in (self.a_new, self.a_new_def, self.a_open, self.a_save, self.a_saveas, None,
+        for a in (self.a_new, self.a_new_def, self.a_open, "recent", self.a_close, None,
+                  self.a_save, self.a_saveas, self.a_new_month, None,
                   self.a_import, None,
                   self.a_pdf, self.a_open_pdf,
                   self.a_csv, None, self.a_quit):
-            fm.addSeparator() if a is None else fm.addAction(a)
+            if a is None:
+                fm.addSeparator()
+            elif a == "recent":
+                self.recent_menu = fm.addMenu("Open &recent")
+                self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
+            else:
+                fm.addAction(a)
         em = mb.addMenu("&Edit")
         em.addAction(self.a_undo)
         em.addAction(self.a_redo)
@@ -606,6 +648,13 @@ class MainWindow(QMainWindow):
         self.addToolBar(tb)
         for a in (self.a_open, self.a_save, self.a_pdf, None, self.a_solve, self.a_diag, self.a_stop):
             tb.addSeparator() if a is None else tb.addAction(a)
+        tb.addSeparator()
+        tb.addWidget(QLabel(" Month "))
+        self.roster_cb = QComboBox()
+        self.roster_cb.setMinimumWidth(130)
+        self.roster_cb.activated.connect(lambda _i: self.switch_roster(self.roster_cb.currentData()))
+        tb.addWidget(self.roster_cb)
+        tb.addAction(self.a_new_month)
         tb.addSeparator()
         tb.addWidget(QLabel(" Time limit "))
         self.tl_sb = QSpinBox()
@@ -623,6 +672,9 @@ class MainWindow(QMainWindow):
         self.progress.setMaximumWidth(140)
         self.progress.setVisible(False)
         self.statusBar().addPermanentWidget(self.progress)
+        self._project_widgets = [self.a_save, self.a_saveas, self.a_import, self.a_csv, self.a_pdf,
+                                 self.a_solve, self.a_diag, self.a_close, self.a_new_month,
+                                 self.roster_cb, self.tl_sb, self.wk_sb]
 
     def _solver_params(self):
         if not self._loading:
@@ -1605,8 +1657,12 @@ class MainWindow(QMainWindow):
         self._title()
 
     def _title(self):
-        name = self.path.name if self.path else "untitled"
-        self.setWindowTitle(f"{name}{' *' if self.dirty else ''} - Roster Constraint Solver")
+        if self.project is None:
+            self.setWindowTitle("Roster Constraint Solver")
+            return
+        org = self.project["organizations"][0]["name"]
+        month = f"{MONTHS[int(self.cfg['month']) - 1]} {self.cfg['year']}"
+        self.setWindowTitle(f"{org} - {month}{' *' if self.dirty else ''} - Roster Constraint Solver")
 
     def refresh_all(self):
         self.refresh_settings()
@@ -1621,50 +1677,145 @@ class MainWindow(QMainWindow):
         return not self.dirty or QMessageBox.question(
             self, "Unsaved changes", "Discard unsaved changes?") == QMessageBox.StandardButton.Yes
 
-    def _new_with(self, cfg):
-        self.cfg = cfg
-        self.path = None
+    # ------------------------------------------------------------ projects
+    def recent_items(self) -> list[str]:
+        raw = self.settings.value("recent_projects", [])
+        items = [raw] if isinstance(raw, str) else list(raw or [])
+        kept = recents.prune(items)
+        if kept != items:
+            self.settings.setValue("recent_projects", kept)
+        return kept
+
+    def _remember(self, path) -> None:
+        self.settings.setValue("recent_projects", recents.push(self.recent_items(), str(path)))
+
+    def _fill_recent_menu(self):
+        self.recent_menu.clear()
+        items = self.recent_items()
+        for p in items:
+            self.recent_menu.addAction(p, lambda p=p: self.open_project(p))
+        self.recent_menu.setEnabled(bool(items))
+
+    def _show_welcome(self):
+        self.project, self.roster_id, self.path = None, None, None
+        self.welcome.set_recents(self.recent_items())
+        self.pages.setCurrentWidget(self.welcome)
+        for w in self._project_widgets:
+            w.setEnabled(False)
+        self._title()
+
+    def _fill_roster_combo(self):
+        self.roster_cb.blockSignals(True)
+        self.roster_cb.clear()
+        for rid, name in project.roster_ids(self.project):
+            self.roster_cb.addItem(name, rid)
+        self.roster_cb.setCurrentIndex(self.roster_cb.findData(self.roster_id))
+        self.roster_cb.blockSignals(False)
+
+    def _activate(self, proj: dict, path: Path | None):
+        """Make `proj` the open project (latest month active). path=None means it has no native file yet."""
+        self.project, self.path = proj, path
+        self.roster_id = project.roster_ids(proj)[-1][0]
+        self.cfg = project.to_cfg(proj, self.roster_id)
         self.roster_prev = None
+        self._fill_roster_combo()
         self.refresh_all()
         self._reset_history()
+        self.pages.setCurrentWidget(self.tabs)
+        for w in self._project_widgets:
+            w.setEnabled(True)
+        self._title()
 
-    def new_cfg(self):
-        if self._confirm_discard():
-            self._new_with(blank_config())
+    def _store_active(self):
+        project.store_cfg(self.project, self.roster_id, self.cfg)
+
+    def new_project(self):
+        if not self._confirm_discard():
+            return
+        name, ok = QInputDialog.getText(self, "New project", "Organization / project name:")
+        if ok and name.strip():
+            self._activate(project.new_project(name.strip()), None)
 
     def new_default_cfg(self):
         if self._confirm_discard():
-            self._new_with(default_config())
+            self._activate(project.from_cfg(default_config(), "January 2027 template"), None)
 
-    def open_cfg(self):
+    def open_project(self, path: str | None = None, title: str = "Open project"):
+        if not self._confirm_discard():
+            return False
+        if not path:
+            path, _ = QFileDialog.getOpenFileName(self, title, "", "Roster project (*.json);;All (*)")
+            if not path:
+                return False
+        try:
+            proj = project.load(path)
+            native = not project.is_legacy(path)
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.critical(self, "Open failed", f"{path}:\n{e}")
+            self.welcome.set_recents(self.recent_items())
+            return False
+        self._activate(proj, Path(path) if native else None)
+        self._remember(path)
+        if not native:
+            self.statusBar().showMessage("Converted to a project - use Save to choose a new "
+                                         f"{project.EXTENSION} file (the original is left untouched).", 10000)
+        return True
+
+    def close_project(self):
         if not self._confirm_discard():
             return
-        p, _ = QFileDialog.getOpenFileName(self, "Open roster config", "", "Roster config (*.json);;All (*)")
-        if p and self._load(Path(p)):
-            self.roster_prev = None
-            self.refresh_all()
-            self._reset_history()
+        self.cfg = blank_config()
+        self.refresh_all()
+        self._reset_history()
+        self._show_welcome()
 
-    def _load(self, p: Path):
+    def switch_roster(self, rid: str):
+        if not rid or rid == self.roster_id or self.project is None:
+            return
+        was_dirty = self.dirty
+        self._store_active()
+        self.roster_id = rid
+        self.cfg = project.to_cfg(self.project, rid)
+        self.roster_prev = None
+        self.refresh_all()
+        self._reset_history()
+        if was_dirty:
+            self._saved_state, self.dirty = None, True
+        self._fill_roster_combo()
+        self._title()
+
+    def new_month(self):
+        if self.project is None:
+            return
+        dlg = MonthDialog(self, int(self.cfg["year"]), int(self.cfg["month"]))
+        ym = dlg.run()
+        if ym is None:
+            return
+        self._store_active()
         try:
-            self.cfg = m.load(p)
-            self.path, self.dirty = p, False
-            return True
-        except Exception as e:  # noqa: BLE001
-            QMessageBox.critical(self, "Open failed", f"{p}:\n{e}")
-            return False
+            rid = project.add_roster(self.project, *ym)
+        except ValueError as e:
+            QMessageBox.warning(self, "New month", str(e))
+            return
+        self.dirty = True
+        self.switch_roster(rid)
 
     def save_cfg(self, as_new=False):
+        if self.project is None:
+            return False
         if as_new or not self.path:
-            p, _ = QFileDialog.getSaveFileName(
-                self, "Save roster config", f"roster-{self.cfg['year']}-{int(self.cfg['month']):02d}.json",
-                "Roster config (*.json)")
+            org = self.project["organizations"][0]["name"]
+            p, _ = QFileDialog.getSaveFileName(self, "Save project", f"{org}{project.EXTENSION}",
+                                               "Roster project (*.rsproj.json)")
             if not p:
                 return False
-            self.path = Path(p if p.endswith(".json") else p + ".json")
-        m.save(self.cfg, self.path)
+            self.path = Path(p if p.endswith(".json") else p + project.EXTENSION)
+        self._store_active()
+        project.save(self.project, self.path)
+        self._remember(self.path)
         self.dirty = False
         self._saved_state = self._snapshot_state()
+        self._fill_roster_combo()
         self._title()
         self.statusBar().showMessage(f"Saved {self.path}", 5000)
         return True
