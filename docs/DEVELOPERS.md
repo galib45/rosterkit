@@ -66,13 +66,14 @@ A separate optional transform could combine rules with **identical days but diff
         edits cfg in place   builds CP-SAT model    independent verifier
               │                     │                      │
               ▼                     ▼                      ▼
-         save JSON            cfg["roster"] ◄──────── stats/check
+     store_cfg -> .rsproj.json  cfg["roster"] ◄──────── stats/check
                                     │
                            pdf_export.py / CSV
-importer.py: roster app data.json ──► roster dict (into cfg["roster"])
+importer.py: roster app data.json ──► roster dict (into cfg["roster"] of the active month)
+project.py: project file (many months) <──► cfg (one month); welcome.py/recents.py: startup screen
 ```
 
-`cfg` is the single source of truth: a JSON-serialisable dict, documented at the top of `model.py`. Everything else reads or writes it.
+`cfg` is the single source of truth for the **active month**: a JSON-serialisable dict, documented at the top of `model.py`. Everything else reads or writes it. A *project* (`project.py`, section 2.10) holds many months and shared rules; the GUI projects the active month into `cfg` and writes it back on save and on month switch.
 
 ### 2.2 Files
 
@@ -84,8 +85,13 @@ importer.py: roster app data.json ──► roster dict (into cfg["roster"])
 | `defaults.py` | 123 | January 2027 config (`default_config`) and empty starter config (`blank_config`); `_r()` helper builds rules |
 | `importer.py` | 77 | Converts roster-app `data.json` into a roster dict |
 | `pdf_export.py` | 104 | Qt `QPdfWriter` + HTML: page 1 by day, page 2 by doctor |
-| `gui.py` | 1781 | PySide6 `MainWindow`, tabs, dialogs, background solving, undo/redo, roster changes view, progress status, highlighting |
-| `__init__.py` / `__main__.py` | 8 / 3 | `constraint-solver [config.json]` entry point |
+| `gui.py` | 1969 | PySide6 `MainWindow` (welcome page, projects, month switching), tabs, dialogs, background solving, undo/redo, roster changes view, progress status, highlighting |
+| `project.py` | 281 | Project file (`.rsproj.json`) load/save, legacy/`data.json` conversion, `to_cfg`/`store_cfg`, `add_roster`, cross-month `rename_doctor`/`rename_shift`, `month_taken` |
+| `daypicker.py` | 157 | `DayPicker` widget: list of chosen days/ranges with "Add date" / "Add date range" dialogs; reads/writes the `days` text |
+| `welcome.py` | 64 | `WelcomePage`: recent projects and New/Open/Import/Template buttons |
+| `recents.py` | 18 | `push`/`prune` helpers for the recent-projects list (stored in `QSettings`) |
+| `__init__.py` / `__main__.py` | 8 / 3 | `constraint-solver [project.rsproj.json]` entry point |
+| `tests/` | | pytest suite (`uv run --group dev pytest`; `RS_SKIP_SLOW=1` skips the solver test) |
 
 ### 2.3 Config layout
 
@@ -157,20 +163,24 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 ### 2.7 GUI (`gui.py`)
 
 - Tabs (indices): 0 Rules, 1 Doctors, 2 Shifts & Coverage, 3 Fixed assignments, 4 Roster, 5 Report.
-- State: `self.cfg`, `self.path`, `self.dirty`, `self.busy`, `self.roster_prev`; `changed()` records history and dirty state, `refresh_all()` rebuilds every tab after load.
-- New / Open / Save:
-  - **New (blank)** (Ctrl+N) uses `blank_config()`: current month/year, the standard shift scaffold with zero coverage, no doctors, no rules, no fixed assignments and no roster. Users can build any roster from scratch.
-  - **New from January 2027 template** loads the full `default_config()` rules/doctors.
-  - Undo/redo history resets on new/open; saving updates the clean-state snapshot.
+- State: `self.project` / `self.roster_id` (open project and active month; `None` on the welcome page), `self.cfg` (active month), `self.path` (native project file, `None` for converted/new), `self.dirty`, `self.busy`, `self.roster_prev`; `changed()` records history and dirty state, `refresh_all()` rebuilds every tab after load.
+- Startup / projects:
+  - The app starts on `WelcomePage` (central `QStackedWidget`: welcome page / tabs) with `self.cfg = blank_config()` and no project; project-bound actions are disabled until one is open (`_project_widgets`).
+  - **New project** (Ctrl+N) asks for a name and creates `project.new_project`; **New project from January 2027 template** uses `project.from_cfg(default_config())`. Both start dirty until saved.
+  - **Open project** (Ctrl+O, Open recent, welcome list, **Import roster app data.json**) goes through `open_project()` -> `project.load`; failures show an error and leave the current state untouched (`_activate` projects first and only then assigns state). Legacy single-month configs and plain `data.json` are converted, opened dirty with `path=None`, kept out of recents, and Save refuses to overwrite the original (`_legacy_source`).
+  - **Month box / New month** (toolbar, Ctrl+M): `switch_roster()` stores the active month into the project and loads another (dirty state is preserved, undo history reset). Changing the month in the Shifts tab is refused if another roster already has that month. Month, project and open actions are disabled while a solve runs.
+  - **Save** stores the active month and writes the project (`.rsproj.json`); recents are kept in `QSettings` (`recent_projects`, max 10, missing files pruned).
+  - Undo/redo history resets on open/new/switch; saving updates the clean-state snapshot.
+- Day fields (rule dialog, fixed-assignment dialog) use `DayPicker`: nothing selected means every day; days beyond the month length are dropped (with a note) when a rule is loaded into the picker.
 - Undo/redo (Edit menu, Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y): `changed()` snapshots `(cfg, roster_prev)` into `_undo_stack` when the state really differs and clears `_redo_stack`. Undo/redo restores the snapshot, refreshes all tabs and recomputes dirty state against `_saved_state`. Solve results and roster overwrites are part of history, so undoing after a solve restores the previous roster. Actions are disabled while solving.
 - Rules tab: table + add/edit/duplicate/delete/toggle/move/filter.
-- Doctor rename propagates to rules, fixed assignments, and `pair_same_day` fields; shift rename propagates to coverage, rules, fixed, roster.
+- Doctor rename propagates to rules, fixed assignments, and `pair_same_day` fields; shift rename propagates to coverage, rules, fixed, roster. Both also call `project.rename_doctor` / `project.rename_shift` so the other months' roster assignments and pins follow; deleting a doctor or shift prunes other months' pins in `store_cfg`.
 - Solving runs in a background thread, emits `_Bridge.done`, and updates UI in `_solved()` on the main thread. `cfg` is deep-copied before solving. Infeasible results trigger a second diagnose solve automatically. Success switches to the Roster tab (index 4). Import switches to Report (index 5).
 - Progress status: while busy a 200 ms `QTimer` calls `_tick_progress()`, showing elapsed seconds plus `best obj`, `bound` and solution count from `solver.live_progress()`. The final status message replaces it when `_solved()` runs; the timer stops when busy ends.
 - Roster tab: Day/Date/Weekday + shift table with interactive tight columns (`_fit_day_columns`, re-run on resize), doctor calendar table, highlighting using `RichTextDelegate` for rich-text cells, pin-day dialog, lock/unlock selected days, PDF checkbox mirrored to the File action, QSettings for `open_pdf_after_export`.
-- Roster changes view: `roster_prev` is set to the old roster before each successful solve/import (cleared on new/open and for first solve). The **Show changes (old → new)** checkbox on the Roster tab compares `roster_prev` with `cfg["roster"]` in the by-day table and renders changed cells as `old → new` (empty side shown as `—`); unchanged cells show the current value. Toggling it off shows only the latest roster. It is disabled when there is no previous roster and respects doctor highlighting.
+- Roster changes view: `roster_prev` is set to the old roster before each successful solve/import (cleared on open/new/month switch and for first solve). The **Show changes (old → new)** checkbox on the Roster tab compares `roster_prev` with `cfg["roster"]` in the by-day table and renders changed cells as `old → new` (empty side shown as `—`); unchanged cells show the current value. Toggling it off shows only the latest roster. It is disabled when there is no previous roster and respects doctor highlighting.
 - `export_pdf` uses `QDesktopServices.openUrl` when the checkbox is on. CSV export is plain Python.
-- `closeEvent` prompts for unsaved changes and stops the solver.
+- `closeEvent` prompts for unsaved changes (also for unsaved new/template/converted projects) and stops the solver.
 
 ### 2.8 Adding a new rule type — checklist
 
@@ -187,10 +197,20 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 
 - Don't mutate `cfg` from the solver thread; it gets a copy.
 - `parse_days` raises `ValueError` for days outside the month; `validate()` catches it for the UI, but the simplifier should handle it too.
-- Changing the month clears the roster but keeps day-numbered rules/fixed assignments — invalid days are caught at solve time.
+- Changing the month clears the roster but keeps day-numbered rules/fixed assignments — invalid days are caught at solve time. Rules are shared by all months of a project, so a rule with day 31 stays in February; `DayPicker` drops such days when you edit it.
+- Rules, `fixed` and `roster` refer to doctors by **name**; any new code path that renames or deletes doctors/shifts must also update the project (see `rename_doctor`, `rename_shift`, `store_cfg`).
 - `pair_same_day` and `group_hours` aren't standard per-day/per-doctor rules; read `_r_pair_same_day` and the report branch before touching them.
 - Any new cfg mutation that should be undoable must end with `self.changed()`; if a mutation is followed by `changed()` only once, all edits inside that action form one undo step.
-- Run/lint: `uv sync`, `uv run constraint-solver`, `uvx -q pyflakes src`. There is no automated test suite in the repo yet; verification has been via scripted GUI/CLI runs.
+- Run/lint: `uv sync`, `uv run constraint-solver`, `uvx -q pyflakes src`. Tests: `uv run --group dev pytest` (offscreen Qt via `tests/conftest.py`; the slow solver test is skipped with `RS_SKIP_SLOW=1`).
+
+### 2.10 Project files (`project.py`)
+
+`project.load/save` read and write `.rsproj.json` (`{"format": "rsproj", "version": 1, "organizations": [org]}`), which follows the roster app's `data.json` layout (`positions`, `employees`, `shifts`, `rosters` with `assignments`) plus extension keys: employee `balanced`, shift `code`, organization `rules`, `coverage`, `balance`, `solver`, roster `fixed`.
+
+- `to_cfg(project, roster_id)` projects one monthly roster into the single-month `cfg` that `solver.py`, `report.py` and `pdf_export.py` use; `store_cfg` writes it back, updating employee/shift dicts in place (ids and unknown fields survive; employees match by name, shifts by code).
+- Rules, `fixed` and `roster` use doctor **names**; only roster `assignments` use employee ids. Duplicate assignment records from the roster app are merged on read.
+- `load` also accepts legacy single-month configs and plain roster-app `data.json` (missing extension keys are filled in, shift codes derived from names); `is_legacy(path)` tells the GUI to ask for a new path on Save.
+- Only the first organization of a multi-organization file is kept, and all employees are assigned to the first position.
 
 ---
 
@@ -215,15 +235,3 @@ The main constraint is **CP-SAT bindings**: OR-Tools ships official CP-SAT for C
    Best for multi-user/browser access, but it's two runtimes and the solver stays in another language — more moving parts than a desktop port.
 
 For a true "another language/framework" desktop reimplementation, **C# / Avalonia** is the recommended choice. A full port is a substantial separate project (the Qt GUI alone is ~1,600 lines), so the target stack and destination should be confirmed first (e.g. a sibling folder such as `../constraint-solver-dotnet`).
-
----
-
-## 3. Project files (`project.py`)
-
-`project.load/save` read and write `.rsproj.json` (`{"format": "rsproj", "version": 1, "organizations": [org]}`).
-`to_cfg(project, roster_id)` projects one monthly roster into the single-month `cfg` dict that
-`solver.py`, `report.py` and `pdf_export.py` use; `store_cfg` writes it back (employee and shift ids are
-kept by name/code). Rules, `fixed` and `roster` refer to doctors by **name**; only roster `assignments`
-use employee ids. `load` also accepts legacy single-month configs and plain roster-app `data.json`
-(missing extension keys are filled in); `is_legacy(path)` tells the GUI to ask for a new path on Save.
-Tests live in `tests/` (`uv run --group dev pytest`).
