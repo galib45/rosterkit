@@ -9,6 +9,19 @@ uv run rosterkit my.rsproj.json   # open a project directly
 uv run --group dev pytest        # run the tests (RS_SKIP_SLOW=1 skips the solver test)
 ```
 
+## Screenshots
+All taken from the [demo template](#demo-template) after solving it (regenerate with
+`uv run python scripts/screenshots.py`).
+
+| | |
+|---|---|
+| **Welcome** ![Welcome](docs/screenshots/01-welcome.png) | **Rules** ![Rules](docs/screenshots/02-rules.png) |
+| **Doctors** ![Doctors](docs/screenshots/03-doctors.png) | **Shifts & Coverage** ![Shifts and coverage](docs/screenshots/04-shifts-coverage.png) |
+| **Fixed assignments** ![Fixed assignments](docs/screenshots/05-fixed-assignments.png) | **Roster** (two doctors highlighted) ![Roster](docs/screenshots/06-roster.png) |
+| **Report** ![Report](docs/screenshots/07-report.png) | **Pin a day** ![Pin day dialog](docs/screenshots/10-pin-day-dialog.png) |
+| **Rule dialog** (day list, weekdays, shifts, hard/soft) ![Rule dialog](docs/screenshots/08-rule-dialog.png) | **Covered doctor rule** ![Covered doctor rule](docs/screenshots/09-rule-dialog-covered-doctor.png) |
+| **PDF page 1** (roster by day) ![PDF page 1](docs/screenshots/11-pdf-page-1.png) | **PDF page 2** (doctor calendar) ![PDF page 2](docs/screenshots/12-pdf-page-2.png) |
+
 ## Projects
 The app starts empty. The welcome screen offers **Recent projects**, **New project**, **Open project**,
 **Import roster app data.json** and an optional **demo template**.
