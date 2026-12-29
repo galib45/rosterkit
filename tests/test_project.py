@@ -146,7 +146,7 @@ def test_store_keeps_unknown_fields(sample_cfg):
 
 
 def test_weekend_roundtrips_and_defaults(sample_cfg, tmp_path):
-    assert sample_cfg["weekend"] == [4]
+    assert sample_cfg["weekend"] == [5, 6]
     sample_cfg["weekend"] = [4, 5]
     p = project.from_cfg(sample_cfg)
     assert project.to_cfg(p, project.roster_ids(p)[0][0])["weekend"] == [4, 5]

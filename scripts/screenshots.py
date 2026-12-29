@@ -24,7 +24,7 @@ def shot(widget, name):
 
 shot(w, "01-welcome.png")
 w.new_default_cfg(); pump()
-res = Solver().solve(copy.deepcopy(w.cfg) | {"solver": {"time_limit": 30, "workers": 8}})
+res = Solver().solve(copy.deepcopy(w.cfg) | {"solver": {"time_limit": 60, "workers": 8}})
 print(res.status)
 w._solved(False, res); pump()
 names = [("02-rules.png", 0), ("03-doctors.png", 1), ("04-shifts-coverage.png", 2), ("05-fixed-assignments.png", 3)]

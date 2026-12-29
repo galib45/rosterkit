@@ -52,14 +52,15 @@ def _tinted_days(cfg):
     return {d for d, bg in by_day.items() if bg == pdf_export.WEEKEND_BG}, by_day, html_text, m
 
 
-def test_default_weekend_is_only_friday(sample_cfg):
+def test_template_weekend_is_saturday_and_sunday(sample_cfg):
+    assert sample_cfg["weekend"] == [5, 6]
     tinted, by_day, html_text, m = _tinted_days(sample_cfg)
-    assert tinted == {d for d in by_day if m.weekday(sample_cfg, d) == 4}
+    assert tinted == {d for d in by_day if m.weekday(sample_cfg, d) in (5, 6)}
     assert all(bg in (pdf_export.WEEKEND_BG, "#FFFFFF") for bg in by_day.values())
     assert "#EEF3FF" not in html_text
 
 
-@pytest.mark.parametrize("weekend", [[5], [4, 5], [5, 6]])
+@pytest.mark.parametrize("weekend", [[4], [5], [4, 5]])
 def test_pdf_marks_configured_weekend_days(sample_cfg, weekend):
     sample_cfg["weekend"] = weekend
     tinted, by_day, html_text, m = _tinted_days(sample_cfg)

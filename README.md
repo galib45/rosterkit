@@ -47,7 +47,7 @@ entries like `2, 21-25`; nothing selected means every day.
   cap; part-month (not yet joined/apprenticeship) balanced doctors get a soft target prorated to
   their active days instead.
 - **Shifts & Coverage**: month, shifts and hours, required headcount per shift per weekday,
-  the weekend (one or two weekdays, default Friday; tinted in the Roster tab and the PDF, in light and
+  the weekend (one or two weekdays: Saturday + Sunday in the demo template, Friday for older files; tinted in the Roster tab and the PDF, in light and
   dark themes), and the hours-spread cap and weight for full-month balanced doctors.
 - **Fixed assignments**: pinned cells. "Lock doctor from roster" freezes a doctor's whole schedule.
 - **Import roster from data.json** (File menu, Ctrl+I): loads a roster exported by the roster app into the
@@ -68,23 +68,23 @@ If the problem is infeasible, the app automatically finds a **minimal set of con
 ## Demo template
 **New project from demo template** (welcome screen or File menu) loads a small January 2027 roster with
 eight invented doctors, built to show every feature. Shifts: Morning 7 h, Night 17 h, Outdoor 6 h
-(no Outdoor on Fridays). Open the Rules tab to see each example, then press Solve.
+(no Outdoor on the weekend, Saturday and Sunday). Open the Rules tab to see each example, then press Solve.
 
 | Feature | Example in the template |
 |---|---|
-| Unavailable / off | Casey on leave Jan 15-19 (range); Emery off "2, 21-25" (list + range) and never Fridays (weekday filter); Frankie never works Nights (shift filter) |
+| Unavailable / off | Casey on leave Jan 15-19 (range); Emery off "2, 21-25" (list + range) and never Sundays (weekday filter); Frankie never works Nights (shift filter) |
 | Not yet joined / apprenticeship | Devon starts Jan 10: blocks Jan 1-9 and prorates the soft workload target |
 | Soft unavailable | Gray would rather avoid Thursdays (penalised, not forbidden) |
 | Required assignment | Casey must work Morning Jan 4 (hard); Harper should work Morning Jan 12 (soft) |
-| Prefer assignment | Emery prefers Tuesday Nights (weight 5); Casey prefers Friday Nights (weight 10) |
-| Max shifts per week | Emery at most 1 Night per week, weeks running Sat-Fri |
-| Max shifts on selected days | At most 1 Friday Morning per doctor |
+| Prefer assignment | Emery prefers Tuesday Nights (weight 5); Casey prefers Sunday Nights (weight 10) |
+| Max shifts per week | Emery at most 1 Night per week, weeks running Mon-Sun |
+| Max shifts on selected days | At most 2 weekend Mornings per doctor |
 | Shift count | Gray works 3-6 Nights (hard); Harper should have 4-8 Outdoor shifts (soft) |
 | Total hours range | Gray stays within 120-140 h |
 | Forbidden sequence | No consecutive Nights (everyone); no Morning after Night and a soft "minimise any duty after Night" (selected doctors) |
 | Covered doctor + group workload | Blake covers Avery's duties; the pair is balanced together as two doctors |
-| Fixed assignments | Harper Outdoor on Jan 3 and Gray Morning on Jan 20 are pinned |
-| Weekend | Friday is the one weekend day (change it, or add a second, in Shifts & Coverage) |
+| Fixed assignments | Harper Outdoor on Jan 5 and Gray Morning on Jan 20 are pinned |
+| Weekend | Saturday and Sunday are the weekend: tinted in the Roster tab and the PDF (set one or two days in Shifts & Coverage) |
 | Balancing | Six balanced doctors share hours within a 1 h spread |
 
 The template is a normal project: edit anything, or use it as a starting point.

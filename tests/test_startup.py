@@ -131,19 +131,19 @@ def test_settings_migrate_from_old_app_name(tmp_path):
 
 def test_weekend_setting_edits_cfg_and_undoes(win, sample_cfg):
     win._activate(project.from_cfg(sample_cfg, "T"), None)
-    assert win.wk1_cb.currentData() == 4 and win.wk2_cb.currentData() is None
-    win.wk2_cb.setCurrentIndex(win.wk2_cb.findData(5))
-    assert win.cfg["weekend"] == [4, 5] and win.dirty
-    win.wk1_cb.setCurrentIndex(win.wk1_cb.findData(5))  # same day twice collapses to one
-    assert win.cfg["weekend"] == [5]
+    assert win.wk1_cb.currentData() == 5 and win.wk2_cb.currentData() == 6
+    win.wk2_cb.setCurrentIndex(win.wk2_cb.findData(None))
+    assert win.cfg["weekend"] == [5] and win.dirty
+    win.wk1_cb.setCurrentIndex(win.wk1_cb.findData(4))
+    win.wk2_cb.setCurrentIndex(win.wk2_cb.findData(4))  # same day twice collapses to one
+    assert win.cfg["weekend"] == [4]
     win.undo()
-    assert win.cfg["weekend"] == [4, 5] and win.wk1_cb.currentData() == 4 and win.wk2_cb.currentData() == 5
+    assert win.cfg["weekend"] == [5] and win.wk1_cb.currentData() == 5 and win.wk2_cb.currentData() is None
 
 
 def test_roster_tab_tints_only_weekend_days(win, sample_cfg):
     from rosterkit import model as m
 
-    sample_cfg["weekend"] = [5, 6]
     win._activate(project.from_cfg(sample_cfg, "T"), None)
     t = win.day_t
     for row in range(t.rowCount()):

@@ -2,7 +2,7 @@
 
 Every doctor name below is invented. What each part demonstrates:
 
-  * Shifts and coverage: Morning 7 h, Night 17 h, Outdoor 6 h; Outdoor is not staffed on Fridays.
+  * Shifts and coverage: Morning 7 h, Night 17 h, Outdoor 6 h; Outdoor is not staffed on the weekend.
   * Balancing: balanced doctors share the hours evenly (spread cap 1 h); Avery and Blake are not
     balanced individually but as a pair (see "Group workload").
   * unavailable: leave as a day range, a day list, whole weekdays, single shifts, a soft
@@ -39,7 +39,7 @@ DEFAULT_CONFIG = {
     "coverage": {
         "M": [1, 1, 1, 1, 1, 1, 1],
         "N": [1, 1, 1, 1, 1, 1, 1],
-        "O": [2, 2, 2, 2, 0, 2, 2],
+        "O": [2, 2, 2, 2, 2, 0, 0],
     },
     "doctors": [
         {"name": "Avery", "balanced": False},
@@ -52,10 +52,10 @@ DEFAULT_CONFIG = {
         {"name": "Harper", "balanced": True},
     ],
     "balance": {"max_spread": 1, "weight": 100},
-    "weekend": [FRI],  # one weekend day (Friday); set two (e.g. [FRI, SAT]) in Shifts & Coverage
+    "weekend": [SAT, SUN],  # 1 or 2 weekdays, tinted in the Roster tab and PDF (Shifts & Coverage)
     # Pinned cells (Fixed assignments tab)
     "fixed": [
-        {"day": 3, "shift": "O", "doctor": "Harper"},
+        {"day": 5, "shift": "O", "doctor": "Harper"},
         {"day": 20, "shift": "M", "doctor": "Gray"},
     ],
     "rules": [
@@ -66,8 +66,8 @@ DEFAULT_CONFIG = {
            doctors=["Devon"], absence="not_joined", days="1-9", weekdays=[], shifts=[]),
         _r("unavailable", "Emery off Jan 2 and Jan 21-25 (a day list with a range)", doctors=["Emery"],
            days="2, 21-25", weekdays=[], shifts=[]),
-        _r("unavailable", "Emery never works Fridays (weekday filter)", doctors=["Emery"], days="",
-           weekdays=[FRI], shifts=[]),
+        _r("unavailable", "Emery never works Sundays (weekday filter)", doctors=["Emery"], days="",
+           weekdays=[SUN], shifts=[]),
         _r("unavailable", "Emery no Night on Mon/Wed/Sat (weekdays + shift)", doctors=["Emery"], days="",
            weekdays=[MON, WED, SAT], shifts=["N"]),
         _r("unavailable", "Frankie never works Nights (shift filter)", doctors=["Frankie"], days="",
@@ -85,13 +85,13 @@ DEFAULT_CONFIG = {
         # --- preferences (soft, weighted) ---
         _r("prefer", "Emery prefers Night on Tuesdays", doctors=["Emery"], days="", weekdays=[TUE],
            shifts=["N"], weight=5),
-        _r("prefer", "Casey prefers Friday Nights (Jan 15 is on leave, so it is missed)",
-           doctors=["Casey"], days="", weekdays=[FRI], shifts=["N"], weight=10),
+        _r("prefer", "Casey prefers Sunday Nights (Jan 17 is on leave, so it is missed)",
+           doctors=["Casey"], days="", weekdays=[SUN], shifts=["N"], weight=10),
         # --- limits ---
-        _r("max_per_week", "Emery at most 1 Night per week (weeks run Sat-Fri)", doctors=["Emery"],
-           shifts=["N"], max=1, week_start=SAT),
-        _r("max_on_days", "At most 1 Friday Morning per doctor", doctors=[], days="", weekdays=[FRI],
-           shifts=["M"], max=1),
+        _r("max_per_week", "Emery at most 1 Night per week (weeks run Mon-Sun)", doctors=["Emery"],
+           shifts=["N"], max=1, week_start=MON),
+        _r("max_on_days", "At most 2 weekend Mornings per doctor", doctors=[], days="", weekdays=[SAT, SUN],
+           shifts=["M"], max=2),
         _r("shift_count", "Gray works 3 to 6 Nights in the month (hard range)", doctors=["Gray"],
            shifts=["N"], min=3, max=6, mode="hard"),
         _r("shift_count", "Harper should have 4 to 8 Outdoor shifts (soft range)", doctors=["Harper"],
@@ -110,9 +110,9 @@ DEFAULT_CONFIG = {
            weekdays=[], shifts=["N"]),
         _r("unavailable", "Blake no Night on Saturdays", doctors=["Blake"], days="", weekdays=[SAT],
            shifts=["N"]),
-        _r("pair_same_day", "Blake covers Avery (same day: Avery M + Blake N; Sat: both Outdoor)",
+        _r("pair_same_day", "Blake covers Avery (same day: Avery M + Blake N; Wed: both Outdoor)",
            a="Avery", b="Blake", combos=[{"a": "M", "b": "N", "weekdays": []},
-                                         {"a": "O", "b": "O", "weekdays": [SAT]}],
+                                         {"a": "O", "b": "O", "weekdays": [WED]}],
            workday_weight=10),
         _r("group_hours", "Avery + Blake balanced together as two doctors (combined = 2 x range)",
            doctors=["Avery", "Blake"], tolerance=0),

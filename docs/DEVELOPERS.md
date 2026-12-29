@@ -53,7 +53,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
   "coverage": {"M": [1, 1, 1, 1, 1, 1, 1]},
   "doctors": [{"name": "Casey", "balanced": true}],
   "balance": {"max_spread": 1, "weight": 100},
-  "weekend": [4],
+  "weekend": [5, 6],
   "fixed": [{"day": 1, "shift": "M", "doctor": "Avery"}],
   "rules": [{"type": "unavailable", "enabled": true, "note": "", "...": "..."}],
   "solver": {"time_limit": 60, "workers": 8},
