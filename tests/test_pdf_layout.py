@@ -39,3 +39,18 @@ def test_halves_touch_without_gap(sample_cfg):
 def test_page_two_unchanged(sample_cfg):
     html_text = pdf_export.build_html(sample_cfg, {})
     assert "by doctor" in html_text and html_text.count("page-break-before:always") == 1
+
+
+def test_only_friday_is_coloured(sample_cfg):
+    from constraint_solver import model as m
+
+    rows = _first_table_rows(pdf_export.build_html(sample_cfg, {}))
+    html_text = pdf_export.build_html(sample_cfg, {})
+    by_day = {}
+    for row in rows:
+        for day, bg in re.findall(r"<b>(\d+)</b></td><td style='background:(#\w+)'>", row):
+            by_day[int(day)] = bg
+    for day, bg in by_day.items():
+        wd = m.weekday(sample_cfg, day)
+        assert bg == (pdf_export.FRI_BG if wd == 4 else "#FFFFFF"), (day, wd, bg)
+    assert "#EEF3FF" not in html_text  # also not in the by-doctor page headers
