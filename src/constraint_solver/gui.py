@@ -354,8 +354,7 @@ class RuleDialog(FormDialog):
                 bl = QVBoxLayout(box)
                 bl.setContentsMargins(0, 0, 0, 0)
                 bl.addWidget(dp)
-                bl.addWidget(hint("Click days; Shift+click or drag for a range. "
-                                  "Nothing selected = every day."))
+                bl.addWidget(hint("Double-click an entry to remove it. Nothing selected = every day."))
                 self.fields_form.addRow(label, box)
                 self.widgets[key] = (kind, dp)
             elif kind == "int":
@@ -391,6 +390,10 @@ class RuleDialog(FormDialog):
             mode_cb.currentIndexChanged.connect(upd)
             upd()
         self.adjustSize()
+        self.layout().activate()  # wrapped hint labels: make sure the dialog is tall enough
+        need = self.layout().totalHeightForWidth(self.width())
+        if need > self.height():
+            self.resize(self.width(), need)
 
     def collect(self):
         r = {"type": self.rule["type"], "enabled": self.enabled.isChecked(), "note": self.note.text().strip()}

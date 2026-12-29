@@ -21,8 +21,8 @@ roster app's `data.json` layout (`organizations` -> `positions`, `employees`, `s
 `data.json` files open as projects; saving asks for a new `.rsproj.json` so the original is never
 overwritten.
 
-Day fields in rules and fixed assignments use a **day picker**: click days, Shift+click or drag for
-ranges (e.g. `2, 21-25`); nothing selected means every day.
+Day fields in rules and fixed assignments show the chosen days as a list with **Add date** and **Add date range** buttons (standard calendar dialogs), giving
+entries like `2, 21-25`; nothing selected means every day.
 
 ## Tabs
 - **Rules**: add, edit, duplicate, enable/disable and reorder constraints. Rule types:
