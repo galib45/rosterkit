@@ -86,3 +86,60 @@ def test_sample_data_json_importable():
     y, mo, roster, _w = importer.convert(cfg, entry)
     assert (y, mo) == (2026, 12)
     assert roster["1"]["O"] == ["Sohan", "Toukir"]
+
+
+def _two_months(sample_cfg):
+    p = project.from_cfg(_cfg(sample_cfg))
+    r1 = project.roster_ids(p)[0][0]
+    r2 = project.add_roster(p, 2027, 2)
+    c2 = project.to_cfg(p, r2)
+    c2["roster"] = {"1": {"M": ["Galib"], "N": [], "O": []}}
+    c2["fixed"] = [{"day": 2, "shift": "M", "doctor": "Galib"}]
+    project.store_cfg(p, r2, c2)
+    return p, r1, r2
+
+
+def test_rename_doctor_applies_to_other_months(sample_cfg):
+    p, r1, r2 = _two_months(sample_cfg)
+    project.rename_doctor(p, "Galib", "Gx")
+    c1 = project.to_cfg(p, r1)
+    c1["doctors"] = [{**d, "name": "Gx"} if d["name"] == "Galib" else d for d in c1["doctors"]]
+    project.store_cfg(p, r1, c1)
+    c2 = project.to_cfg(p, r2)
+    assert c2["roster"]["1"]["M"] == ["Gx"]
+    assert c2["fixed"][0]["doctor"] == "Gx"
+
+
+def test_rename_shift_code_applies_to_other_months(sample_cfg):
+    p, r1, r2 = _two_months(sample_cfg)
+    project.rename_shift(p, "M", "X")
+    c1 = project.to_cfg(p, r1)
+    assert [s["code"] for s in c1["shifts"]][0] == "X"
+    project.store_cfg(p, r1, c1)
+    c2 = project.to_cfg(p, r2)
+    assert c2["roster"]["1"]["X"] == ["Galib"] and c2["fixed"][0]["shift"] == "X"
+
+
+def test_store_prunes_stale_fixed_in_other_months(sample_cfg):
+    p, r1, r2 = _two_months(sample_cfg)
+    c1 = project.to_cfg(p, r1)
+    c1["doctors"] = [d for d in c1["doctors"] if d["name"] != "Galib"]
+    project.store_cfg(p, r1, c1)
+    assert project.to_cfg(p, r2)["fixed"] == []
+
+
+def test_month_taken(sample_cfg):
+    p, r1, r2 = _two_months(sample_cfg)
+    assert project.month_taken(p, r1, 2027, 2) is True
+    assert project.month_taken(p, r2, 2027, 2) is False
+    assert project.month_taken(p, r1, 2027, 3) is False
+
+
+def test_store_keeps_unknown_fields(sample_cfg):
+    p = project.from_cfg(_cfg(sample_cfg))
+    org = p["organizations"][0]
+    org["employees"][0]["phone"] = "123"
+    org["shifts"][0]["start"] = "08:00:00"
+    rid = project.roster_ids(p)[0][0]
+    project.store_cfg(p, rid, project.to_cfg(p, rid))
+    assert org["employees"][0]["phone"] == "123" and org["shifts"][0]["start"] == "08:00:00"

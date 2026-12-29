@@ -59,7 +59,7 @@ class DayPicker(QWidget):
         v.addLayout(grid)
         v.addLayout(row)
         v.addWidget(self.summary)
-        self.set_text(text)
+        self.set_text(text, clamp=True)
         self.setMinimumSize(self.sizeHint())
 
     # ------------------------------------------------------------ API
@@ -69,8 +69,13 @@ class DayPicker(QWidget):
     def text(self) -> str:
         return m.format_days(self.days())
 
-    def set_text(self, text: str) -> None:
-        self._set(set(m.parse_days(text, self._n)), notify=False)
+    def set_text(self, text: str, clamp: bool = False) -> None:
+        """Strict by default (ValueError for days outside the month); clamp=True drops them."""
+        days = m.parse_days(text, 31 if clamp else self._n)
+        kept = {d for d in days if d <= self._n}
+        self._set(kept, notify=False)
+        if len(kept) != len(days):
+            self.summary.setText(self.summary.text() + "  (days beyond this month were dropped)")
 
     # ------------------------------------------------------------ internals
     def _set(self, sel: set[int], notify: bool = True) -> None:

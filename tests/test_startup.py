@@ -62,3 +62,52 @@ def test_switch_roster_keeps_unsaved_rule_edits(win, sample_cfg):
     win.switch_roster(rid)
     assert len(win.cfg["rules"]) == n - 1 and win.cfg["month"] == 2
     assert win.dirty
+
+
+def test_open_incomplete_file_stays_on_welcome(win, tmp_path):
+    f = tmp_path / "inc.json"
+    f.write_text(json.dumps({"organizations": [{"shifts": [{"id": "s", "name": "X"}],
+                                                "rosters": [{"id": "r", "start": "2026-12-01"}]}]}))
+    assert win.open_project(str(f)) is False
+    assert win.project is None and win.pages.currentWidget() is win.welcome
+
+
+def test_busy_blocks_navigation_and_close_does_not_enable_solve(win, sample_cfg):
+    win._activate(project.from_cfg(sample_cfg, "T"), None)
+    win._set_busy(True)
+    assert not win.roster_cb.isEnabled() and not win.a_close.isEnabled() and not win.a_new_month.isEnabled()
+    win._set_busy(False)
+    assert win.roster_cb.isEnabled() and win.a_solve.isEnabled()
+    win.dirty = False
+    win.close_project()
+    win._set_busy(True)
+    win._set_busy(False)
+    assert not win.a_solve.isEnabled() and not win.a_diag.isEnabled()
+
+
+def test_converted_and_new_projects_are_dirty(win, tmp_path, sample_cfg):
+    legacy = tmp_path / "old.json"
+    legacy.write_text(json.dumps(sample_cfg))
+    win.open_project(str(legacy))
+    assert win.dirty
+    assert str(legacy) not in win.recent_items()
+
+
+def test_save_refuses_to_overwrite_legacy_file(win, tmp_path, monkeypatch, sample_cfg):
+    legacy = tmp_path / "old.json"
+    legacy.write_text(json.dumps(sample_cfg))
+    before = legacy.read_bytes()
+    win.open_project(str(legacy))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(legacy), ""))
+    assert win.save_cfg() is False
+    assert legacy.read_bytes() == before
+
+
+def test_apply_month_rejects_existing_month(win, sample_cfg, monkeypatch):
+    win._activate(project.from_cfg(sample_cfg, "T"), None)
+    project.add_roster(win.project, 2027, 2)
+    win.year_sb.setValue(2027)
+    win.month_cb.setCurrentIndex(1)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+    win.apply_month()
+    assert win.cfg["month"] == 1

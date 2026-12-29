@@ -136,18 +136,25 @@ def to_cfg(project: dict, roster_id: str) -> dict:
 
 def store_cfg(project: dict, roster_id: str, cfg: dict) -> None:
     org, r = _org(project), _find_roster(project, roster_id)
+    # update existing dicts in place so ids and fields from other apps (start/end, extras) survive
     old_shift = {s["code"]: s for s in org["shifts"]}
     shifts = []
     for s in cfg["shifts"]:
-        prev = old_shift.get(s["code"], {})
-        shifts.append({"id": prev.get("id") or _id(), "name": s["name"], "code": s["code"],
-                       "start": prev.get("start", ""), "end": prev.get("end", ""), "duration": s["hours"]})
+        sh = old_shift.get(s["code"]) or {"id": _id(), "start": "", "end": ""}
+        sh.update(name=s["name"], code=s["code"], duration=s["hours"])
+        shifts.append(sh)
     org["shifts"] = shifts
     old_emp = {e["name"]: e for e in org["employees"]}
     pos = org["positions"][0]["id"]
-    org["employees"] = [{"id": old_emp.get(d["name"], {}).get("id") or _id(), "name": d["name"],
-                         "position_id": pos, "balanced": bool(d.get("balanced", True))}
-                        for d in cfg["doctors"]]
+    employees = []
+    for d in cfg["doctors"]:
+        e = old_emp.get(d["name"]) or {"id": _id(), "position_id": pos}
+        e.update(name=d["name"], balanced=bool(d.get("balanced", True)))
+        employees.append(e)
+    org["employees"] = employees
+    names, codes = {e["name"] for e in employees}, {s["code"] for s in shifts}
+    for other in org["rosters"]:  # drop other months' pins for deleted doctors/shifts
+        other["fixed"] = [f for f in other.get("fixed", []) if f["doctor"] in names and f["shift"] in codes]
     org["coverage"] = copy.deepcopy(cfg["coverage"])
     org["balance"] = copy.deepcopy(cfg["balance"])
     org["solver"] = copy.deepcopy(cfg.get("solver") or {"time_limit": 30, "workers": 8})
@@ -168,6 +175,36 @@ def store_cfg(project: dict, roster_id: str, cfg: dict) -> None:
                 assignments.append({"date": date, "shift_id": shift_id[code],
                                     "employee_ids": [emp_id[n] for n in names if n in emp_id]})
     r["assignments"] = assignments
+
+
+def month_taken(project: dict, roster_id: str, year: int, month: int) -> bool:
+    """True when a roster other than `roster_id` already covers that month."""
+    return any(r["id"] != roster_id and _ym(r) == (year, month) for r in _org(project)["rosters"])
+
+
+def rename_doctor(project: dict, old: str, new: str) -> None:
+    """Rename in the project (keeps the employee id, so every month's assignments follow)."""
+    org = _org(project)
+    for e in org["employees"]:
+        if e["name"] == old:
+            e["name"] = new
+    for r in org["rosters"]:
+        for f in r.get("fixed", []):
+            if f["doctor"] == old:
+                f["doctor"] = new
+
+
+def rename_shift(project: dict, old: str, new: str) -> None:
+    org = _org(project)
+    for s in org["shifts"]:
+        if s["code"] == old:
+            s["code"] = new
+    if old in org["coverage"]:
+        org["coverage"][new] = org["coverage"].pop(old)
+    for r in org["rosters"]:
+        for f in r.get("fixed", []):
+            if f["shift"] == old:
+                f["shift"] = new
 
 
 # --------------------------------------------------------------------------

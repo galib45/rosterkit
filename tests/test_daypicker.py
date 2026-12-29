@@ -41,3 +41,7 @@ def test_drag_selects_range(qapp):
     QTest.mouseMove(w, c(15))
     QTest.mouseRelease(w, Qt.MouseButton.LeftButton, pos=c(15))
     assert w.days() == [12, 13, 14, 15]
+
+
+def test_constructor_drops_days_beyond_month(qapp):
+    assert DayPicker(2027, 2, "1, 30-31").text() == "1"

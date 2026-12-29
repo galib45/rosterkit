@@ -535,6 +535,7 @@ class MainWindow(QMainWindow):
         self.cfg = blank_config()
         self.project: dict | None = None
         self.roster_id: str | None = None
+        self._legacy_source: Path | None = None
         self.path: Path | None = None
         self.dirty = False
         self.busy = False
@@ -875,6 +876,8 @@ class MainWindow(QMainWindow):
         if new in m.doctor_names(self.cfg):
             QMessageBox.warning(self, "Exists", f"{new} already exists")
             return
+        if self.project:
+            project.rename_doctor(self.project, old, new)
         for d in self.cfg["doctors"]:
             if d["name"] == old:
                 d["name"] = new
@@ -1044,6 +1047,11 @@ class MainWindow(QMainWindow):
         y, mo = self.year_sb.value(), self.month_cb.currentIndex() + 1
         if (y, mo) == (int(self.cfg["year"]), int(self.cfg["month"])):
             return
+        if self.project and project.month_taken(self.project, self.roster_id, y, mo):
+            QMessageBox.warning(self, "Change month", f"{MONTHS[mo - 1]} {y} already exists in this project. "
+                                "Use the Month box to switch to it.")
+            self.refresh_settings()
+            return
         if QMessageBox.question(self, "Change month", "Changing the month clears the current roster.\n"
                                 "Rules with day numbers and fixed assignments are kept - review them.\n\n"
                                 "Continue?") != QMessageBox.StandardButton.Yes:
@@ -1055,6 +1063,9 @@ class MainWindow(QMainWindow):
         self.cfg["roster"] = {}
         self.changed()
         self.refresh_all()
+        if self.project:
+            self._store_active()
+            self._fill_roster_combo()
 
     def _sel_shift(self):
         rows = selected_rows(self.shift_t)
@@ -1083,6 +1094,8 @@ class MainWindow(QMainWindow):
             if nc in m.shift_codes(self.cfg):
                 QMessageBox.warning(self, "Exists", "Shift code already exists")
                 return
+            if self.project:
+                project.rename_shift(self.project, oc, nc)
             self.cfg["coverage"][nc] = self.cfg["coverage"].pop(oc, [0] * 7)
             for r in self.cfg["rules"]:
                 for k in ("shifts", "first", "then"):
@@ -1558,8 +1571,11 @@ class MainWindow(QMainWindow):
 
     def _set_busy(self, busy):
         self.busy = busy
-        self.a_solve.setEnabled(not busy)
-        self.a_diag.setEnabled(not busy)
+        has = self.project is not None
+        for w in (self.a_solve, self.a_diag, self.roster_cb, self.a_new_month, self.a_close):
+            w.setEnabled(has and not busy)  # no switching months/projects mid-solve
+        for a in (self.a_open, self.a_new, self.a_new_def):
+            a.setEnabled(not busy)
         self.a_stop.setEnabled(busy)
         self.progress.setVisible(busy)
         if not busy:
@@ -1568,6 +1584,8 @@ class MainWindow(QMainWindow):
 
     def _solved(self, diagnose, res):
         self._set_busy(False)
+        if self.project is None:  # project was closed while solving
+            return
         if res.roster:
             old = self.cfg.get("roster") or {}
             self.roster_prev = copy.deepcopy(old) if old else None
@@ -1712,15 +1730,20 @@ class MainWindow(QMainWindow):
         self.roster_cb.setCurrentIndex(self.roster_cb.findData(self.roster_id))
         self.roster_cb.blockSignals(False)
 
-    def _activate(self, proj: dict, path: Path | None):
-        """Make `proj` the open project (latest month active). path=None means it has no native file yet."""
-        self.project, self.path = proj, path
-        self.roster_id = project.roster_ids(proj)[-1][0]
-        self.cfg = project.to_cfg(proj, self.roster_id)
+    def _activate(self, proj: dict, path: Path | None, dirty: bool = False):
+        """Make `proj` the open project (latest month active). path=None means it has no native file yet.
+
+        Raises (leaving the current state untouched) if the project cannot be projected into a config."""
+        rid = project.roster_ids(proj)[-1][0]
+        cfg = project.to_cfg(proj, rid)
+        self.project, self.path, self.roster_id, self.cfg = proj, path, rid, cfg
+        self._legacy_source = None
         self.roster_prev = None
         self._fill_roster_combo()
         self.refresh_all()
         self._reset_history()
+        if dirty:  # not saved to a native file yet: closing must ask
+            self._saved_state, self.dirty = None, True
         self.pages.setCurrentWidget(self.tabs)
         for w in self._project_widgets:
             w.setEnabled(True)
@@ -1734,11 +1757,11 @@ class MainWindow(QMainWindow):
             return
         name, ok = QInputDialog.getText(self, "New project", "Organization / project name:")
         if ok and name.strip():
-            self._activate(project.new_project(name.strip()), None)
+            self._activate(project.new_project(name.strip()), None, dirty=True)
 
     def new_default_cfg(self):
         if self._confirm_discard():
-            self._activate(project.from_cfg(default_config(), "January 2027 template"), None)
+            self._activate(project.from_cfg(default_config(), "January 2027 template"), None, dirty=True)
 
     def open_project(self, path: str | None = None, title: str = "Open project"):
         if not self._confirm_discard():
@@ -1750,13 +1773,15 @@ class MainWindow(QMainWindow):
         try:
             proj = project.load(path)
             native = not project.is_legacy(path)
+            self._activate(proj, Path(path) if native else None, dirty=not native)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "Open failed", f"{path}:\n{e}")
             self.welcome.set_recents(self.recent_items())
             return False
-        self._activate(proj, Path(path) if native else None)
-        self._remember(path)
-        if not native:
+        if native:
+            self._remember(path)
+        else:
+            self._legacy_source = Path(path).resolve()
             self.statusBar().showMessage("Converted to a project - use Save to choose a new "
                                          f"{project.EXTENSION} file (the original is left untouched).", 10000)
         return True
@@ -1809,7 +1834,12 @@ class MainWindow(QMainWindow):
                                                "Roster project (*.rsproj.json)")
             if not p:
                 return False
-            self.path = Path(p if p.endswith(".json") else p + project.EXTENSION)
+            chosen = Path(p if p.endswith(".json") else p + project.EXTENSION)
+            if self._legacy_source and chosen.resolve() == self._legacy_source:
+                QMessageBox.warning(self, "Save project", "That is the original file this project was "
+                                    "converted from. Choose a new file name so the original stays untouched.")
+                return False
+            self.path = chosen
         self._store_active()
         project.save(self.project, self.path)
         self._remember(self.path)
