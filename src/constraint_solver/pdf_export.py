@@ -50,7 +50,7 @@ def build_html(cfg: dict, roster: dict) -> str:
     # --- roster by day: days 1-15 and 16-n side by side in ONE table (no gap between the halves),
     # which leaves vertical room for a larger font than a single 31-row table would.
     half = 15
-    head = "<th>Day</th><th>Date</th>" + "".join(
+    head = "<th>Date</th><th>Day</th>" + "".join(
         f"<th style='background:{_color(cfg, s['code'])}'>{e(s['name'])}</th>" for s in cfg["shifts"])
     out.append(f"<table class='roster' width='100%' border='1' cellpadding='4' cellspacing='0'><tr>{head}{head}</tr>")
 
@@ -61,7 +61,7 @@ def build_html(cfg: dict, roster: dict) -> str:
         bg = FRI_BG if date.weekday() == 4 else "#FFFFFF"
         day = roster.get(str(t), {})
         return (f"<td align='center' style='background:{bg}'><b>{t}</b></td>"
-                f"<td style='background:{bg}'>{date:%a %d %b}</td>"
+                f"<td align='center' style='background:{bg}'>{date:%a}</td>"
                 + "".join(f"<td style='background:{bg}'>{e(', '.join(day.get(s, [])))}</td>" for s in codes))
 
     for r in range(1, max(half, n - half) + 1):

@@ -54,3 +54,14 @@ def test_only_friday_is_coloured(sample_cfg):
         wd = m.weekday(sample_cfg, day)
         assert bg == (pdf_export.FRI_BG if wd == 4 else "#FFFFFF"), (day, wd, bg)
     assert "#EEF3FF" not in html_text  # also not in the by-doctor page headers
+
+
+def test_date_is_number_only_with_separate_weekday_column(sample_cfg):
+    rows = _first_table_rows(pdf_export.build_html(sample_cfg, {}))
+    first = re.findall(r"<td[^>]*>(.*?)</td>", rows[0])
+    assert first[0] == "<b>1</b>"            # Date: number only
+    assert first[1] == "Fri"                 # Weekday, short form (1 Jan 2027 is a Friday)
+    assert re.findall(r"<td[^>]*>(.*?)</td>", rows[1])[1] == "Sat"
+    header = re.findall(r"<th[^>]*>(.*?)</th>", pdf_export.build_html(sample_cfg, {}).split("</table>")[0])
+    assert header[:2] == ["Date", "Day"]
+    assert "Jan" not in "".join(rows)        # the month is in the title
