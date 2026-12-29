@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from constraint_solver import project, report
-from constraint_solver.solver import Solver
+from rosterkit import project, report
+from rosterkit.solver import Solver
 
 
 @pytest.mark.slow

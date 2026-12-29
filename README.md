@@ -1,11 +1,11 @@
-# constraint-solver
+# Rosterkit
 
 Qt (PySide6) GUI for editing duty-roster constraints and solving them with OR-Tools CP-SAT.
 
 ```sh
 uv sync                          # creates ./.venv (this folder is its own uv workspace)
-uv run constraint-solver         # starts blank: welcome screen with recent projects
-uv run constraint-solver my.rsproj.json   # open a project directly
+uv run rosterkit         # starts blank: welcome screen with recent projects
+uv run rosterkit my.rsproj.json   # open a project directly
 uv run --group dev pytest        # run the tests (RS_SKIP_SLOW=1 skips the solver test)
 ```
 

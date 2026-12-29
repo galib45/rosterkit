@@ -47,7 +47,7 @@
 ### Task 2: Project model (`project.py`)
 
 **Files:**
-- Create: `src/constraint_solver/project.py`, `tests/test_project.py`
+- Create: `src/rosterkit/project.py`, `tests/test_project.py`
 
 **Interfaces:**
 - Consumes: `model.load/save`-style cfg dicts; `defaults.blank_config(year, month)`.
@@ -77,7 +77,7 @@
 ### Task 3: Recents helpers
 
 **Files:**
-- Create: `src/constraint_solver/recents.py`, `tests/test_recents.py`
+- Create: `src/rosterkit/recents.py`, `tests/test_recents.py`
 
 **Interfaces:**
 - Produces: `push(items: list[str], path: str, limit: int = 10) -> list[str]` (moves/prepends, de-dupes by resolved path), `prune(items: list[str]) -> list[str]` (drops non-existing files).
@@ -89,7 +89,7 @@
 ### Task 4: `DayPicker` widget
 
 **Files:**
-- Create: `src/constraint_solver/daypicker.py`, `tests/test_daypicker.py`
+- Create: `src/rosterkit/daypicker.py`, `tests/test_daypicker.py`
 
 **Interfaces:**
 - Produces:
@@ -103,7 +103,7 @@
 ### Task 5: Use `DayPicker` in rule and fixed dialogs
 
 **Files:**
-- Modify: `src/constraint_solver/gui.py` (`kind == "days"` in `RuleDialog` build at ~line 348 and `collect` at ~line 401; `FixedDialog` at ~line 419)
+- Modify: `src/rosterkit/gui.py` (`kind == "days"` in `RuleDialog` build at ~line 348 and `collect` at ~line 401; `FixedDialog` at ~line 419)
 
 **Interfaces:**
 - Consumes: `DayPicker(year, month, text)`, `.text()`.
@@ -117,8 +117,8 @@
 ### Task 6: Welcome screen, blank startup, project integration
 
 **Files:**
-- Create: `src/constraint_solver/welcome.py` (`class WelcomePage(QWidget)` with signals `open_path(str)`, `open_dialog()`, `new_project()`, `import_data_json()`, `new_template()`; method `set_recents(list[str])`)
-- Modify: `src/constraint_solver/gui.py`, `src/constraint_solver/__init__.py` (no change expected), `README.md`
+- Create: `src/rosterkit/welcome.py` (`class WelcomePage(QWidget)` with signals `open_path(str)`, `open_dialog()`, `new_project()`, `import_data_json()`, `new_template()`; method `set_recents(list[str])`)
+- Modify: `src/rosterkit/gui.py`, `src/rosterkit/__init__.py` (no change expected), `README.md`
 
 **Interfaces:**
 - Consumes: `project.*`, `recents.push/prune`, `WelcomePage`.
@@ -131,7 +131,7 @@
 - [ ] **Step 5:** `save_cfg`: `_store_active()` then `project.save`; if `self.path is None` or legacy, always prompt for a `.rsproj.json` path. Export defaults and window title use project name + roster name. `closeEvent` unchanged except it works with the project.
 - [ ] **Step 6:** File menu: "Open Recent" submenu (from `recents.prune`), "Close project" returning to welcome (with unsaved check). Welcome page "Import roster app data.json" runs the existing importer into a new project: build `project.from_cfg(blank_config())`, then existing `import_data_json` flow.
 - [ ] **Step 7:** Tests `tests/test_startup.py` (offscreen): `test_starts_blank` (`MainWindow()` has `cfg["doctors"] == []`, `cfg["rules"] == []`, welcome page visible); `test_open_garbage_file_stays_on_welcome(tmp_path, monkeypatch)` (monkeypatch `QMessageBox.critical`); `test_open_legacy_then_save_prompts_new_path` (monkeypatch `QFileDialog.getSaveFileName` to return a tmp path; legacy file bytes unchanged afterwards); `test_switch_roster_keeps_unsaved_rule_edits`.
-- [ ] **Step 8:** Run `uv run pytest -q`; manually launch `uv run constraint-solver`, confirm welcome screen, template, save, reopen from recents, month switch, solve.
+- [ ] **Step 8:** Run `uv run pytest -q`; manually launch `uv run rosterkit`, confirm welcome screen, template, save, reopen from recents, month switch, solve.
 - [ ] **Step 9:** Update `README.md` (startup, project format, day picker) and the Defaults section wording; add file-format summary to `docs/DEVELOPERS.md`.
 - [ ] **Step 10:** Commit.
 

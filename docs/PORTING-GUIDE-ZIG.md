@@ -746,7 +746,7 @@ Print this and tick it off.
 
 ## 16. Where to look when stuck
 
-- This repo: `docs/DEVELOPERS.md`, `src/constraint_solver/solver.py` (the source of truth for the model),
+- This repo: `docs/DEVELOPERS.md`, `src/rosterkit/solver.py` (the source of truth for the model),
   `report.py`, `project.py`, and `tests/`.
 - OR-Tools CP-SAT C++ docs and the `ortools/sat/` headers (`cp_model.h`, `cp_model_solver.h`).
 - CUI: `include/cui/cui.h` (it is heavily commented), `include/cui/cui_app.h`, the `examples/` folder,

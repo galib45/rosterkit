@@ -4,8 +4,8 @@ import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from constraint_solver import project
-from constraint_solver.gui import MainWindow
+from rosterkit import project
+from rosterkit.gui import MainWindow
 
 
 @pytest.fixture
@@ -111,3 +111,19 @@ def test_apply_month_rejects_existing_month(win, sample_cfg, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
     win.apply_month()
     assert win.cfg["month"] == 1
+
+
+def test_settings_migrate_from_old_app_name(tmp_path):
+    from rosterkit.gui import migrate_settings
+
+    old = QSettings(str(tmp_path / "old.ini"), QSettings.Format.IniFormat)
+    old.setValue("recent_projects", ["/a/x.rsproj.json"])
+    old.setValue("open_pdf_after_export", False)
+    new = QSettings(str(tmp_path / "new.ini"), QSettings.Format.IniFormat)
+    migrate_settings(new, old)
+    assert new.value("recent_projects") == ["/a/x.rsproj.json"]
+    assert new.value("open_pdf_after_export", True, type=bool) is False
+    # existing values are never overwritten
+    old.setValue("recent_projects", ["/b/y.rsproj.json"])
+    migrate_settings(new, old)
+    assert new.value("recent_projects") == ["/a/x.rsproj.json"]

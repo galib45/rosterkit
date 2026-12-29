@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from constraint_solver import importer, project
-from constraint_solver.defaults import blank_config
+from rosterkit import importer, project
+from rosterkit.defaults import blank_config
 
 KEYS = ["year", "month", "shifts", "coverage", "doctors", "balance", "rules", "fixed", "roster"]
 DATA = Path(__file__).parent / "data" / "sample_data.json"

@@ -1,6 +1,6 @@
-from constraint_solver import model as m
-from constraint_solver.daypicker import DayPicker
-from constraint_solver.gui import FixedDialog, RuleDialog
+from rosterkit import model as m
+from rosterkit.daypicker import DayPicker
+from rosterkit.gui import FixedDialog, RuleDialog
 
 
 def test_rule_dialog_days(qapp, sample_cfg):

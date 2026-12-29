@@ -5,7 +5,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 
-from constraint_solver import defaults
+from rosterkit import defaults
 
 
 @pytest.fixture

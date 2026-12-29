@@ -17,7 +17,7 @@ class WelcomePage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        title = QLabel("Roster Constraint Solver")
+        title = QLabel("Rosterkit")
         f = title.font()
         f.setPointSize(f.pointSize() + 8)
         f.setBold(True)

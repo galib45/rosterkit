@@ -94,7 +94,7 @@ def write_pdf(cfg: dict, roster: dict, path: str | Path) -> Path:
     path = Path(path)
     writer = QPdfWriter(str(path))
     writer.setTitle(f"Duty Roster {cfg['year']}-{int(cfg['month']):02d}")
-    writer.setCreator("Roster Constraint Solver")
+    writer.setCreator("Rosterkit")
     writer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Landscape,
                                      QMarginsF(10, 10, 10, 10), QPageLayout.Unit.Millimeter))
     writer.setResolution(300)

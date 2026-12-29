@@ -1,6 +1,6 @@
 import pytest
 
-from constraint_solver.model import format_days, parse_days
+from rosterkit.model import format_days, parse_days
 
 
 def test_parse_format_roundtrip():

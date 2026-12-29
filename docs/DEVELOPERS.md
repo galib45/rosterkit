@@ -90,7 +90,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
 | `daypicker.py` | 157 | `DayPicker` widget: list of chosen days/ranges with "Add date" / "Add date range" dialogs; reads/writes the `days` text |
 | `welcome.py` | 64 | `WelcomePage`: recent projects and New/Open/Import/Template buttons |
 | `recents.py` | 18 | `push`/`prune` helpers for the recent-projects list (stored in `QSettings`) |
-| `__init__.py` / `__main__.py` | 8 / 3 | `constraint-solver [project.rsproj.json]` entry point |
+| `__init__.py` / `__main__.py` | 8 / 3 | `rosterkit [project.rsproj.json]` entry point |
 | `tests/` | | pytest suite (`uv run --group dev pytest`; `RS_SKIP_SLOW=1` skips the solver test) |
 
 ### 2.3 Config layout
@@ -201,7 +201,7 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 - Rules, `fixed` and `roster` refer to doctors by **name**; any new code path that renames or deletes doctors/shifts must also update the project (see `rename_doctor`, `rename_shift`, `store_cfg`).
 - `pair_same_day` and `group_hours` aren't standard per-day/per-doctor rules; read `_r_pair_same_day` and the report branch before touching them.
 - Any new cfg mutation that should be undoable must end with `self.changed()`; if a mutation is followed by `changed()` only once, all edits inside that action form one undo step.
-- Run/lint: `uv sync`, `uv run constraint-solver`, `uvx -q pyflakes src`. Tests: `uv run --group dev pytest` (offscreen Qt via `tests/conftest.py`; the slow solver test is skipped with `RS_SKIP_SLOW=1`).
+- Run/lint: `uv sync`, `uv run rosterkit`, `uvx -q pyflakes src`. Tests: `uv run --group dev pytest` (offscreen Qt via `tests/conftest.py`; the slow solver test is skipped with `RS_SKIP_SLOW=1`).
 
 ### 2.10 Project files (`project.py`)
 
@@ -236,4 +236,4 @@ The main constraint is **CP-SAT bindings**: OR-Tools ships official CP-SAT for C
 3. **TypeScript/React web UI + Python (or Java) solver API.**
    Best for multi-user/browser access, but it's two runtimes and the solver stays in another language — more moving parts than a desktop port.
 
-For a true "another language/framework" desktop reimplementation, **C# / Avalonia** is the recommended choice. A full port is a substantial separate project (the Qt GUI alone is ~1,600 lines), so the target stack and destination should be confirmed first (e.g. a sibling folder such as `../constraint-solver-dotnet`).
+For a true "another language/framework" desktop reimplementation, **C# / Avalonia** is the recommended choice. A full port is a substantial separate project (the Qt GUI alone is ~1,600 lines), so the target stack and destination should be confirmed first (e.g. a sibling folder such as `../rosterkit-dotnet`).

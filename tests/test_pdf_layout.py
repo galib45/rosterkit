@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from constraint_solver import pdf_export
+from rosterkit import pdf_export
 
 
 def _first_table_rows(html_text):
@@ -42,7 +42,7 @@ def test_page_two_unchanged(sample_cfg):
 
 
 def test_only_friday_is_coloured(sample_cfg):
-    from constraint_solver import model as m
+    from rosterkit import model as m
 
     rows = _first_table_rows(pdf_export.build_html(sample_cfg, {}))
     html_text = pdf_export.build_html(sample_cfg, {})

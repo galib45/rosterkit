@@ -1,6 +1,6 @@
 import pytest
 
-from constraint_solver.daypicker import DayPicker
+from rosterkit.daypicker import DayPicker
 
 
 def test_text_roundtrip(qapp):

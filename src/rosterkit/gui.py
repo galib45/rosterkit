@@ -530,11 +530,21 @@ class _Bridge(QObject):
     done = Signal(bool, object)  # diagnose, SolveResult
 
 
+def migrate_settings(new: QSettings, old: QSettings) -> None:
+    """Copy settings saved under the app's former name (constraint-solver); never overwrites new ones."""
+    for key in ("recent_projects", "open_pdf_after_export"):
+        if not new.contains(key) and old.contains(key):
+            new.setValue(key, old.value(key))
+
+
 class MainWindow(QMainWindow):
     def __init__(self, path: str | None = None, settings: QSettings | None = None):
         super().__init__()
         self.resize(1320, 840)
-        self.settings = settings or QSettings("constraint-solver", "Roster Constraint Solver")
+        if settings is None:
+            settings = QSettings("rosterkit", "Rosterkit")
+            migrate_settings(settings, QSettings("constraint-solver", "Roster Constraint Solver"))
+        self.settings = settings
         self.cfg = blank_config()
         self.project: dict | None = None
         self.roster_id: str | None = None
@@ -1679,11 +1689,11 @@ class MainWindow(QMainWindow):
 
     def _title(self):
         if self.project is None:
-            self.setWindowTitle("Roster Constraint Solver")
+            self.setWindowTitle("Rosterkit")
             return
         org = self.project["organizations"][0]["name"]
         month = f"{MONTHS[int(self.cfg['month']) - 1]} {self.cfg['year']}"
-        self.setWindowTitle(f"{org} - {month}{' *' if self.dirty else ''} - Roster Constraint Solver")
+        self.setWindowTitle(f"{org} - {month}{' *' if self.dirty else ''} - Rosterkit")
 
     def refresh_all(self):
         self.refresh_settings()
@@ -1959,7 +1969,7 @@ class MainWindow(QMainWindow):
 
 def run(path: str | None = None):
     app = QApplication.instance() or QApplication(sys.argv)
-    app.setApplicationName("Roster Constraint Solver")
+    app.setApplicationName("Rosterkit")
     app.setStyle("Fusion")
     # the roster uses light pastel shift colours; keep a light scheme for legibility
     if hasattr(app.styleHints(), "setColorScheme"):

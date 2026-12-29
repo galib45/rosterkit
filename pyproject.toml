@@ -1,5 +1,5 @@
 [project]
-name = "constraint-solver"
+name = "rosterkit"
 version = "0.1.0"
 description = "Duty roster editor and CP-SAT solver (GUI)"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-constraint-solver = "constraint_solver:main"
+rosterkit = "rosterkit:main"
 
 [build-system]
 requires = ["uv_build>=0.14.0,<0.15.0"]

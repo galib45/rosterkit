@@ -1,4 +1,4 @@
-from constraint_solver import recents
+from rosterkit import recents
 
 
 def test_push_moves_to_front_and_dedupes(tmp_path):
