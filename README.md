@@ -43,7 +43,7 @@ entries like `2, 21-25`; nothing selected means every day.
   window) and a colour-coded by-doctor calendar. Double-click a day to pin doctors, lock/unlock
   selected days. **Highlight doctors** (two selectors, orange and blue): the chosen doctors are
   coloured and bold while everyone else is dimmed, in both views.
-- **Export PDF** (Ctrl+P, toolbar, or Roster tab): A4 landscape, page 1 = roster by day, page 2 = doctor
+- **Export PDF** (Ctrl+P, toolbar, or Roster tab): A4 landscape, page 1 = roster by day (days 1-15 and 16-n side by side, larger font), page 2 = doctor
   calendar with counts, hours and off days. Opens in your PDF viewer afterwards by default; turn this
   off with File > "Open PDF after export" or the "Open PDF after export" checkbox next to Export PDF
   on the Roster tab.

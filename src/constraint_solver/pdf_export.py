@@ -1,6 +1,6 @@
 """Export a solved roster to PDF using Qt's QPdfWriter (no extra dependencies).
 
-Page 1+: roster by day. Next page: doctor calendar with per-shift counts, hours and off days.
+Page 1: roster by day in two side-by-side halves (days 1-15 | 16-n). Next page: doctor calendar with per-shift counts, hours and off days.
 Requires a QGuiApplication instance (the GUI already has one).
 """
 
@@ -35,9 +35,10 @@ def build_html(cfg: dict, roster: dict) -> str:
     out = [
         "<html><head><style>"
         "body{font-family:sans-serif;}"
-        "h1{font-size:15pt;margin:0;} .sub{color:#666;font-size:8pt;}"
+        "h1{font-size:18pt;margin:0;} .sub{color:#666;font-size:10pt;}"
         "table{border-collapse:collapse;} th{background:%s;font-weight:bold;}"
         "td,th{border:1px solid #9a9a9a;}"
+        "table.roster{font-size:14pt;}"
         "</style></head><body>" % HEAD_BG,
         f"<h1>{e(title)}</h1>",
         "<p class='sub'>Shifts: "
@@ -46,18 +47,25 @@ def build_html(cfg: dict, roster: dict) -> str:
         + f" &nbsp;&nbsp;|&nbsp;&nbsp; Generated {dt.datetime.now():%d %b %Y %H:%M}</p>",
     ]
 
-    # --- roster by day
-    out.append("<table width='100%' cellpadding='2' cellspacing='0'><tr><th>Day</th><th>Date</th>")
-    out += [f"<th style='background:{_color(cfg, s['code'])}'>{e(s['name'])}</th>" for s in cfg["shifts"]]
-    out.append("</tr>")
-    for t in range(1, n + 1):
+    # --- roster by day: days 1-15 and 16-n side by side in ONE table (no gap between the halves),
+    # which leaves vertical room for a larger font than a single 31-row table would.
+    half = 15
+    head = "<th>Day</th><th>Date</th>" + "".join(
+        f"<th style='background:{_color(cfg, s['code'])}'>{e(s['name'])}</th>" for s in cfg["shifts"])
+    out.append(f"<table class='roster' width='100%' cellpadding='6' cellspacing='0'><tr>{head}{head}</tr>")
+
+    def cells(t, last):
+        if t > last:  # left half stops at 15; right half has 13-16 days depending on the month
+            return "<td style='border:none;background:#FFFFFF'></td>" * (2 + len(codes))
         date = dt.date(year, month, t)
         bg = FRI_BG if date.weekday() == 4 else WEEKEND_BG if date.weekday() >= 5 else "#FFFFFF"
         day = roster.get(str(t), {})
-        out.append(f"<tr style='background:{bg}'><td align='center'><b>{t}</b></td>"
-                   f"<td>{date:%a %d %b}</td>")
-        out += [f"<td>{e(', '.join(day.get(s, [])))}</td>" for s in codes]
-        out.append("</tr>")
+        return (f"<td align='center' style='background:{bg}'><b>{t}</b></td>"
+                f"<td style='background:{bg}'>{date:%a %d %b}</td>"
+                + "".join(f"<td style='background:{bg}'>{e(', '.join(day.get(s, [])))}</td>" for s in codes))
+
+    for r in range(1, max(half, n - half) + 1):
+        out.append(f"<tr>{cells(r, min(half, n))}{cells(r + half, n)}</tr>")
     out.append("</table>")
 
     # --- doctor calendar on its own page

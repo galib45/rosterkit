@@ -1,0 +1,41 @@
+import re
+
+import pytest
+
+from constraint_solver import pdf_export
+
+
+def _first_table_rows(html_text):
+    first = html_text.split("</table>")[0]
+    return re.findall(r"<tr[^>]*>(.*?)</tr>", first, flags=re.S)[1:]  # skip header row
+
+
+def _cfg(sample_cfg, month):
+    sample_cfg["month"] = month
+    return sample_cfg
+
+
+@pytest.mark.parametrize("month,days", [(1, 31), (2, 28), (4, 30)])
+def test_roster_page_is_two_halves_side_by_side(sample_cfg, month, days):
+    cfg = _cfg(sample_cfg, month)
+    rows = _first_table_rows(pdf_export.build_html(cfg, {}))
+    assert len(rows) == max(15, days - 15)
+    for i, row in enumerate(rows, start=1):
+        left_day, right_day = i, i + 15
+        days_in_row = [int(x) for x in re.findall(r"<b>(\d+)</b>", row)]
+        expected = ([left_day] if left_day <= 15 else []) + ([right_day] if right_day <= days else [])
+        assert days_in_row == expected, (i, days_in_row)
+    all_days = [int(x) for r in rows for x in re.findall(r"<b>(\d+)</b>", r)]
+    assert sorted(all_days) == list(range(1, days + 1))  # every day exactly once
+
+
+def test_halves_touch_without_gap(sample_cfg):
+    html_text = pdf_export.build_html(sample_cfg, {})
+    assert "cellspacing='0'" in html_text.split("</table>")[0]
+    header = re.findall(r"<tr[^>]*>(.*?)</tr>", html_text.split("</table>")[0], flags=re.S)[0]
+    assert header.count("<th") == 2 * (2 + len(sample_cfg["shifts"]))
+
+
+def test_page_two_unchanged(sample_cfg):
+    html_text = pdf_export.build_html(sample_cfg, {})
+    assert "by doctor" in html_text and html_text.count("page-break-before:always") == 1
