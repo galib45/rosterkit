@@ -8,6 +8,7 @@ A configuration is a plain JSON-serialisable dict:
   "coverage": {"M": [1,1,1,1,1,1,1], ...},      # required count per weekday, Mon..Sun
   "doctors":  [{"name": "Casey", "balanced": true}, ...],
   "balance":  {"max_spread": 1, "weight": 100},  # hours balance among balanced doctors
+  "weekend":  [4],                               # 1 or 2 weekdays (Mon=0..Sun=6) marked as weekend
   "fixed":    [{"day": 1, "shift": "M", "doctor": "Avery"}, ...],
   "rules":    [{"type": "unavailable", "enabled": true, "note": "", ...}, ...],
   "solver":   {"time_limit": 30, "workers": 8},
@@ -176,6 +177,15 @@ def new_rule(rtype: str) -> dict:
 # --------------------------------------------------------------------------
 # Calendar helpers
 # --------------------------------------------------------------------------
+DEFAULT_WEEKEND = [4]  # Friday
+
+
+def weekend_days(cfg: dict) -> list[int]:
+    """The 1-2 weekdays (Mon=0..Sun=6) marked as weekend; Friday when the config has none."""
+    wk = sorted({int(d) for d in cfg.get("weekend") or DEFAULT_WEEKEND if 0 <= int(d) <= 6})
+    return wk[:2] or list(DEFAULT_WEEKEND)
+
+
 def num_days(cfg: dict) -> int:
     return calendar.monthrange(int(cfg["year"]), int(cfg["month"]))[1]
 
@@ -393,6 +403,10 @@ def validate(cfg: dict) -> list[str]:
             errs.append(f"Rule {i}: unknown absence type {r.get('absence')}")
         if r["type"] == "group_hours" and len(r.get("doctors") or []) < 1:
             errs.append(f"Rule {i}: group needs at least one doctor")
+    wk = cfg.get("weekend")
+    if wk is not None and not (isinstance(wk, list) and 1 <= len(set(wk)) <= 2
+                               and all(isinstance(d, int) and 0 <= d <= 6 for d in wk)):
+        errs.append("Weekend must be one or two different weekdays")
     for f in cfg.get("fixed", []):
         if f["doctor"] not in names or f["shift"] not in codes or not 1 <= int(f["day"]) <= n:
             errs.append(f"Bad fixed assignment {f}")
@@ -404,6 +418,7 @@ def load(path: str | Path) -> dict:
     cfg.setdefault("fixed", [])
     cfg.setdefault("rules", [])
     cfg.setdefault("balance", {"max_spread": None, "weight": 100})
+    cfg.setdefault("weekend", list(DEFAULT_WEEKEND))
     cfg.setdefault("solver", {"time_limit": 30, "workers": 8})
     cfg.setdefault("roster", {})
     return cfg

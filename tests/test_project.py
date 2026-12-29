@@ -143,3 +143,28 @@ def test_store_keeps_unknown_fields(sample_cfg):
     rid = project.roster_ids(p)[0][0]
     project.store_cfg(p, rid, project.to_cfg(p, rid))
     assert org["employees"][0]["phone"] == "123" and org["shifts"][0]["start"] == "08:00:00"
+
+
+def test_weekend_roundtrips_and_defaults(sample_cfg, tmp_path):
+    assert sample_cfg["weekend"] == [4]
+    sample_cfg["weekend"] = [4, 5]
+    p = project.from_cfg(sample_cfg)
+    assert project.to_cfg(p, project.roster_ids(p)[0][0])["weekend"] == [4, 5]
+    path = tmp_path / "w.rsproj.json"
+    project.save(p, path)
+    q = project.load(path)
+    assert project.to_cfg(q, project.roster_ids(q)[0][0])["weekend"] == [4, 5]
+    del q["organizations"][0]["weekend"]  # files written before the option existed
+    assert project.to_cfg(project._normalize(q), project.roster_ids(q)[0][0])["weekend"] == [4]
+
+
+def test_validate_weekend(sample_cfg):
+    from rosterkit import model as m
+
+    assert m.validate(sample_cfg) == []
+    for bad in ([], [1, 2, 3], [7], ["x"]):
+        sample_cfg["weekend"] = bad
+        assert any("Weekend" in e for e in m.validate(sample_cfg)), bad
+    sample_cfg["weekend"] = [5, 6]
+    assert m.validate(sample_cfg) == [] and m.weekend_days(sample_cfg) == [5, 6]
+    assert m.weekend_days({}) == [4]

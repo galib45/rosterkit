@@ -30,7 +30,7 @@ A project (`.rsproj.json`) is one organization with shared doctors, shifts, rule
 balance settings, plus one roster per month (toolbar **Month** box, **New month...**). The file uses the
 roster app's `data.json` layout (`organizations` -> `positions`, `employees`, `shifts`, `rosters` with
 `assignments`) plus extra keys: employee `balanced`, shift `code`, organization `rules`, `coverage`,
-`balance`, `solver`, and roster `fixed`. Old single-month `.json` configs and plain roster-app
+`balance`, `weekend`, `solver`, and roster `fixed`. Old single-month `.json` configs and plain roster-app
 `data.json` files open as projects; saving asks for a new `.rsproj.json` so the original is never
 overwritten.
 
@@ -47,7 +47,8 @@ entries like `2, 21-25`; nothing selected means every day.
   cap; part-month (not yet joined/apprenticeship) balanced doctors get a soft target prorated to
   their active days instead.
 - **Shifts & Coverage**: month, shifts and hours, required headcount per shift per weekday,
-  and the hours-spread cap and weight for full-month balanced doctors.
+  the weekend (one or two weekdays, default Friday; tinted in the Roster tab and the PDF, in light and
+  dark themes), and the hours-spread cap and weight for full-month balanced doctors.
 - **Fixed assignments**: pinned cells. "Lock doctor from roster" freezes a doctor's whole schedule.
 - **Import roster from data.json** (File menu, Ctrl+I): loads a roster exported by the roster app into the
   Roster tab and checks it against the current rules. Lock whole doctors or single days from it to keep
@@ -83,6 +84,7 @@ eight invented doctors, built to show every feature. Shifts: Morning 7 h, Night 
 | Forbidden sequence | No consecutive Nights (everyone); no Morning after Night and a soft "minimise any duty after Night" (selected doctors) |
 | Covered doctor + group workload | Blake covers Avery's duties; the pair is balanced together as two doctors |
 | Fixed assignments | Harper Outdoor on Jan 3 and Gray Morning on Jan 20 are pinned |
+| Weekend | Friday is the one weekend day (change it, or add a second, in Shifts & Coverage) |
 | Balancing | Six balanced doctors share hours within a 1 h spread |
 
 The template is a normal project: edit anything, or use it as a starting point.

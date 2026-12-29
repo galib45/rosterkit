@@ -2,7 +2,7 @@
 
 The file follows the roster app's data.json layout (organizations -> positions, employees, shifts,
 rosters with assignments) plus extension keys: employee ``balanced``, shift ``code``, org ``rules``,
-``coverage``, ``balance``, ``solver`` and roster ``fixed``.
+``coverage``, ``balance``, ``weekend``, ``solver`` and roster ``fixed``.
 
 The solver, report and PDF code keep working on the single-month ``cfg`` dict (see ``model``);
 ``to_cfg`` projects one roster into it and ``store_cfg`` writes it back.
@@ -78,7 +78,8 @@ def new_project(name: str = "Untitled", year: int | None = None, month: int | No
                    for c, n, s, e, h in _DEFAULT_SHIFTS],
         "roster_templates": [],
         "rules": [], "coverage": {c: [0] * 7 for c, *_ in _DEFAULT_SHIFTS},
-        "balance": {"max_spread": None, "weight": 100}, "solver": {"time_limit": 30, "workers": 8},
+        "balance": {"max_spread": None, "weight": 100}, "weekend": [4],
+        "solver": {"time_limit": 30, "workers": 8},
         "rosters": [_new_roster(pos["id"], year, month)],
     }
     return {"format": FORMAT, "version": VERSION, "organizations": [org]}
@@ -127,6 +128,7 @@ def to_cfg(project: dict, roster_id: str) -> dict:
         "coverage": copy.deepcopy(org["coverage"]),
         "doctors": [{"name": e["name"], "balanced": bool(e.get("balanced", True))} for e in org["employees"]],
         "balance": copy.deepcopy(org["balance"]),
+        "weekend": list(org.get("weekend") or [4]),
         "fixed": copy.deepcopy(r.get("fixed", [])),
         "rules": copy.deepcopy(org["rules"]),
         "solver": copy.deepcopy(org["solver"]),
@@ -157,6 +159,7 @@ def store_cfg(project: dict, roster_id: str, cfg: dict) -> None:
         other["fixed"] = [f for f in other.get("fixed", []) if f["doctor"] in names and f["shift"] in codes]
     org["coverage"] = copy.deepcopy(cfg["coverage"])
     org["balance"] = copy.deepcopy(cfg["balance"])
+    org["weekend"] = list(cfg.get("weekend") or [4])
     org["solver"] = copy.deepcopy(cfg.get("solver") or {"time_limit": 30, "workers": 8})
     org["rules"] = copy.deepcopy(cfg["rules"])
 
@@ -240,6 +243,7 @@ def _normalize(data: dict) -> dict:
     for s in org["shifts"]:
         org["coverage"].setdefault(s["code"], [0] * 7)
     org.setdefault("balance", {"max_spread": None, "weight": 100})
+    org.setdefault("weekend", [4])
     org.setdefault("solver", {"time_limit": 30, "workers": 8})
     for r in org["rosters"]:
         r.setdefault("fixed", [])
@@ -264,6 +268,7 @@ def load(path: str | Path) -> dict:
         cfg.setdefault("fixed", [])
         cfg.setdefault("rules", [])
         cfg.setdefault("balance", {"max_spread": None, "weight": 100})
+        cfg.setdefault("weekend", [4])
         cfg.setdefault("coverage", {s["code"]: [0] * 7 for s in cfg["shifts"]})
         return from_cfg(cfg, Path(path).stem)
     raise ValueError("Not a roster project file")

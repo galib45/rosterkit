@@ -53,6 +53,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
   "coverage": {"M": [1, 1, 1, 1, 1, 1, 1]},
   "doctors": [{"name": "Casey", "balanced": true}],
   "balance": {"max_spread": 1, "weight": 100},
+  "weekend": [4],
   "fixed": [{"day": 1, "shift": "M", "doctor": "Avery"}],
   "rules": [{"type": "unavailable", "enabled": true, "note": "", "...": "..."}],
   "solver": {"time_limit": 60, "workers": 8},
@@ -114,6 +115,7 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 ### 1.7 GUI (`gui.py`)
 
 - Tabs (indices): 0 Rules, 1 Doctors, 2 Shifts & Coverage, 3 Fixed assignments, 4 Roster, 5 Report.
+- Weekend: `cfg["weekend"]` is 1-2 weekdays (Mon=0), read with `model.weekend_days()` (default Friday), stored per project (`org["weekend"]`) and edited in Shifts & Coverage. The Roster tab tints those rows (and the empty cells of those columns in the doctor calendar) with `weekend_bg()`, which picks a light or dark tint from the active palette so text stays readable in dark themes; `pdf_export.WEEKEND_BG` tints the same days in the PDF.
 - State: `self.project` / `self.roster_id` (open project and active month; `None` on the welcome page), `self.cfg` (active month), `self.path` (native project file, `None` for converted/new), `self.dirty`, `self.busy`, `self.roster_prev`; `changed()` records history and dirty state, `refresh_all()` rebuilds every tab after load.
 - Startup / projects:
   - The app starts on `WelcomePage` (central `QStackedWidget`: welcome page / tabs) with `self.cfg = blank_config()` and no project; project-bound actions are disabled until one is open (`_project_widgets`).

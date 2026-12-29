@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from rosterkit import project
@@ -127,3 +127,26 @@ def test_settings_migrate_from_old_app_name(tmp_path):
     old.setValue("recent_projects", ["/b/y.rsproj.json"])
     migrate_settings(new, old)
     assert new.value("recent_projects") == ["/a/x.rsproj.json"]
+
+
+def test_weekend_setting_edits_cfg_and_undoes(win, sample_cfg):
+    win._activate(project.from_cfg(sample_cfg, "T"), None)
+    assert win.wk1_cb.currentData() == 4 and win.wk2_cb.currentData() is None
+    win.wk2_cb.setCurrentIndex(win.wk2_cb.findData(5))
+    assert win.cfg["weekend"] == [4, 5] and win.dirty
+    win.wk1_cb.setCurrentIndex(win.wk1_cb.findData(5))  # same day twice collapses to one
+    assert win.cfg["weekend"] == [5]
+    win.undo()
+    assert win.cfg["weekend"] == [4, 5] and win.wk1_cb.currentData() == 4 and win.wk2_cb.currentData() == 5
+
+
+def test_roster_tab_tints_only_weekend_days(win, sample_cfg):
+    from rosterkit import model as m
+
+    sample_cfg["weekend"] = [5, 6]
+    win._activate(project.from_cfg(sample_cfg, "T"), None)
+    t = win.day_t
+    for row in range(t.rowCount()):
+        wd = m.weekday(win.cfg, row + 1)
+        tinted = t.item(row, 1).background().style() != Qt.BrushStyle.NoBrush
+        assert tinted == (wd in (5, 6)), (row + 1, wd)

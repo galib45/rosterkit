@@ -17,7 +17,7 @@ from . import model as m
 from . import report
 
 SHIFT_COLORS = ["#FFE8A3", "#CBC4FF", "#BFE9C8", "#FFC8C8", "#BEE3F8", "#F5D0FE"]
-FRI_BG, HEAD_BG = "#FFF6DD", "#E4E4E4"  # only Friday is tinted
+WEEKEND_BG, HEAD_BG = "#FFF6DD", "#E4E4E4"  # only the configured weekend days are tinted
 
 
 def _color(cfg, code):
@@ -29,6 +29,7 @@ def build_html(cfg: dict, roster: dict) -> str:
     e = html.escape
     n = m.num_days(cfg)
     codes = m.shift_codes(cfg)
+    weekend = m.weekend_days(cfg)
     year, month = int(cfg["year"]), int(cfg["month"])
     title = f"Duty Roster - {dt.date(year, month, 1):%B %Y}"
     st = report.stats(cfg, roster)
@@ -58,7 +59,7 @@ def build_html(cfg: dict, roster: dict) -> str:
         if t > last:  # left half stops at 15; right half has 13-16 days depending on the month
             return "<td style='border:none;background:#FFFFFF'></td>" * (2 + len(codes))
         date = dt.date(year, month, t)
-        bg = FRI_BG if date.weekday() == 4 else "#FFFFFF"
+        bg = WEEKEND_BG if date.weekday() in weekend else "#FFFFFF"
         day = roster.get(str(t), {})
         return (f"<td align='center' style='background:{bg}'><b>{t}</b></td>"
                 f"<td align='center' style='background:{bg}'>{date:%a}</td>"
@@ -73,7 +74,7 @@ def build_html(cfg: dict, roster: dict) -> str:
     out.append("<table width='100%' cellpadding='2' cellspacing='0'><tr><th>Doctor</th>")
     for t in range(1, n + 1):
         wd = m.weekday(cfg, t)
-        bg = FRI_BG if wd == 4 else HEAD_BG
+        bg = WEEKEND_BG if wd in weekend else HEAD_BG
         out.append(f"<th style='background:{bg}'>{m.WEEKDAYS[wd][:2]}<br>{t}</th>")
     out += [f"<th style='background:{_color(cfg, s)}'>{e(s)}</th>" for s in codes]
     out.append("<th>Hours</th><th>Off</th></tr>")

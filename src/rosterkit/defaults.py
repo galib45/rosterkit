@@ -52,6 +52,7 @@ DEFAULT_CONFIG = {
         {"name": "Harper", "balanced": True},
     ],
     "balance": {"max_spread": 1, "weight": 100},
+    "weekend": [FRI],  # one weekend day (Friday); set two (e.g. [FRI, SAT]) in Shifts & Coverage
     # Pinned cells (Fixed assignments tab)
     "fixed": [
         {"day": 3, "shift": "O", "doctor": "Harper"},

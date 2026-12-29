@@ -41,19 +41,33 @@ def test_page_two_unchanged(sample_cfg):
     assert "by doctor" in html_text and html_text.count("page-break-before:always") == 1
 
 
-def test_only_friday_is_coloured(sample_cfg):
+def _tinted_days(cfg):
     from rosterkit import model as m
 
-    rows = _first_table_rows(pdf_export.build_html(sample_cfg, {}))
-    html_text = pdf_export.build_html(sample_cfg, {})
+    html_text = pdf_export.build_html(cfg, {})
     by_day = {}
-    for row in rows:
-        for day, bg in re.findall(r"<b>(\d+)</b></td><td style='background:(#\w+)'>", row):
+    for row in _first_table_rows(html_text):
+        for bg, day in re.findall(r"style='background:(#\w+)'><b>(\d+)</b>", row):
             by_day[int(day)] = bg
-    for day, bg in by_day.items():
-        wd = m.weekday(sample_cfg, day)
-        assert bg == (pdf_export.FRI_BG if wd == 4 else "#FFFFFF"), (day, wd, bg)
-    assert "#EEF3FF" not in html_text  # also not in the by-doctor page headers
+    return {d for d, bg in by_day.items() if bg == pdf_export.WEEKEND_BG}, by_day, html_text, m
+
+
+def test_default_weekend_is_only_friday(sample_cfg):
+    tinted, by_day, html_text, m = _tinted_days(sample_cfg)
+    assert tinted == {d for d in by_day if m.weekday(sample_cfg, d) == 4}
+    assert all(bg in (pdf_export.WEEKEND_BG, "#FFFFFF") for bg in by_day.values())
+    assert "#EEF3FF" not in html_text
+
+
+@pytest.mark.parametrize("weekend", [[5], [4, 5], [5, 6]])
+def test_pdf_marks_configured_weekend_days(sample_cfg, weekend):
+    sample_cfg["weekend"] = weekend
+    tinted, by_day, html_text, m = _tinted_days(sample_cfg)
+    assert tinted == {d for d in by_day if m.weekday(sample_cfg, d) in weekend}
+    # by-doctor page: the header of each weekend day is tinted too
+    page2 = html_text.split("by doctor")[1]
+    n_header = len(re.findall(rf"<th style='background:{pdf_export.WEEKEND_BG}'>", page2))
+    assert n_header == len(tinted) > 0
 
 
 def test_date_is_number_only_with_separate_weekday_column(sample_cfg):

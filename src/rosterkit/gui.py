@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QSettings, QSize, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QKeySequence,
+from PySide6.QtGui import (QAction, QBrush, QColor, QDesktopServices, QFont, QKeySequence, QPalette,
                            QShortcut, QTextDocument)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
@@ -34,7 +34,13 @@ LOCK = "🔒"
 HIGHLIGHT_COLORS = ["#C2410C", "#1D4ED8"]  # orange, blue (readable on white and pastel cells)
 DIM_COLOR = "#A3A3A3"
 SHIFT_COLORS = ["#FFE8A3", "#CBC4FF", "#BFE9C8", "#FFC8C8", "#BEE3F8", "#F5D0FE"]
-FRI_BG, WEEKEND_BG = QColor("#FFF6DD"), QColor("#EEF3FF")
+WEEKEND_BG_LIGHT, WEEKEND_BG_DARK = QColor("#FFF6DD"), QColor("#4A4022")
+
+
+def weekend_bg() -> QColor:
+    """Weekend tint that keeps the normal text colour readable in both light and dark themes."""
+    dark = QApplication.palette().color(QPalette.ColorRole.Base).lightness() < 128
+    return WEEKEND_BG_DARK if dark else WEEKEND_BG_LIGHT
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
           "October", "November", "December"]
 
@@ -985,6 +991,24 @@ class MainWindow(QMainWindow):
         gv.addWidget(self.cov_t)
         v.addWidget(g)
 
+        g = QGroupBox("Weekend")
+        h = QHBoxLayout(g)
+        self.wk1_cb, self.wk2_cb = QComboBox(), QComboBox()
+        for d in range(7):
+            self.wk1_cb.addItem(m.WEEKDAY_NAMES[d], d)
+        self.wk2_cb.addItem("(none)", None)
+        for d in range(7):
+            self.wk2_cb.addItem(m.WEEKDAY_NAMES[d], d)
+        h.addWidget(QLabel("Weekend day"))
+        h.addWidget(self.wk1_cb)
+        h.addWidget(QLabel("Second weekend day"))
+        h.addWidget(self.wk2_cb)
+        h.addWidget(hint("marked in the Roster tab and in the PDF export"))
+        h.addStretch(1)
+        for cb in (self.wk1_cb, self.wk2_cb):
+            cb.currentIndexChanged.connect(self._weekend_changed)
+        v.addWidget(g)
+
         g = QGroupBox("Hours balance (balanced doctors)")
         f = QFormLayout(g)
         self.cap_cb = QCheckBox("Limit spread to")
@@ -1033,6 +1057,9 @@ class MainWindow(QMainWindow):
                 sb.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 sb.valueChanged.connect(lambda val, code=s["code"], k=j: self._cov_set(code, k, val))
                 cv.setCellWidget(i, j, sb)
+        wk = m.weekend_days(c)
+        self.wk1_cb.setCurrentIndex(self.wk1_cb.findData(wk[0]))
+        self.wk2_cb.setCurrentIndex(self.wk2_cb.findData(wk[1] if len(wk) > 1 else None))
         bal = c.get("balance", {})
         cap = bal.get("max_spread")
         self.cap_cb.setChecked(cap is not None)
@@ -1047,6 +1074,14 @@ class MainWindow(QMainWindow):
         if not self._loading:
             self.cfg["coverage"][code][k] = val
             self.changed()
+
+    def _weekend_changed(self):
+        if self._loading:
+            return
+        days = [self.wk1_cb.currentData(), self.wk2_cb.currentData()]
+        self.cfg["weekend"] = sorted({d for d in days if d is not None})
+        self.changed()
+        self.refresh_roster()
 
     def _balance_changed(self):
         self.cap_sb.setEnabled(self.cap_cb.isChecked())
@@ -1342,6 +1377,7 @@ class MainWindow(QMainWindow):
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         t.setColumnWidth(0, 44)
         t.setRowCount(n)
+        weekend, wbg = m.weekend_days(c), weekend_bg()
         prev = self.roster_prev
         self.show_changes_cb.setEnabled(prev is not None)
         show_diff = self.show_changes_cb.isChecked() and prev is not None
@@ -1350,9 +1386,10 @@ class MainWindow(QMainWindow):
             cur = roster.get(str(day), {})
             old_day = (prev or {}).get(str(day), {})
             wd = date.weekday()
-            bg = FRI_BG if wd == 4 else WEEKEND_BG if wd >= 5 else None
+            is_we = wd in weekend
+            bg = wbg if is_we else None
             cells = [item(day, day, center, bold=True), item(f"{date:%d %b}"),
-                     item(m.WEEKDAY_NAMES[wd], bold=(wd == 4 or bool(hl)))]
+                     item(m.WEEKDAY_NAMES[wd], bold=(is_we or bool(hl)))]
             for s in codes:
                 docs = list(cur.get(s, []))
                 docs += [d for (fd, fs, d) in sorted(fixed) if fd == day and fs == s and d not in docs]
@@ -1409,6 +1446,8 @@ class MainWindow(QMainWindow):
                 if s is None:
                     s = next((fs for (fd, fs, fdoc) in fixed if fd == day and fdoc == d), None)
                 it = item(s or "", align=center)
+                if not s and m.weekday(c, day) in weekend:
+                    it.setBackground(wbg)
                 if s:
                     col = shift_color(c, s)
                     if row_dim:  # dim the shift colours of the other doctors
