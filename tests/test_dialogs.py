@@ -19,3 +19,14 @@ def test_fixed_dialog_requires_a_day(qapp, sample_cfg):
     import pytest
     with pytest.raises(ValueError):
         dlg.collect()
+
+
+def test_combos_editor_has_room(qapp, sample_cfg):
+    rule = next(r for r in sample_cfg["rules"] if r["type"] == "pair_same_day")
+    dlg = RuleDialog(None, sample_cfg, rule)
+    dlg.show()
+    qapp.processEvents()
+    ed = dlg.widgets["combos"][1]
+    assert ed.width() > 0.8 * dlg.width(), (ed.width(), dlg.width())  # not squeezed into the field column
+    assert ed.value() == rule["combos"]  # values still round-trip
+    dlg.close()

@@ -352,7 +352,8 @@ class RuleDialog(FormDialog):
                 self.widgets[key] = (kind, cb)
             elif kind == "combos":
                 ed = CombosEditor(self.cfg, val)
-                self.fields_form.addRow(label, ed)
+                self.fields_form.addRow(QLabel(label))  # full-width rows: the field column is too narrow
+                self.fields_form.addRow(ed)
                 self.widgets[key] = (kind, ed)
             elif kind == "days":
                 dp = DayPicker(int(self.cfg["year"]), int(self.cfg["month"]), str(val))
