@@ -1,0 +1,32 @@
+[project]
+name = "constraint-solver"
+version = "0.1.0"
+description = "Duty roster editor and CP-SAT solver (GUI)"
+readme = "README.md"
+authors = [
+    { name = "Asadul Al Galib", email = "asadulgalibvat69@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "ortools>=9.10",
+    "pyside6-essentials>=6.7",
+]
+
+[project.scripts]
+constraint-solver = "constraint_solver:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+# Make this folder its own workspace root so uv uses ./.venv here
+# instead of the parent folder's workspace/venv.
+[tool.uv.workspace]
+members = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long-running solver tests"]
