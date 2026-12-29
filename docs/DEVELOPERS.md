@@ -1,6 +1,6 @@
 # Developer & Contributor Guide
 
-This document explains how the roster solver works, how to extend it, and what to watch out for. It also records the options for reimplementing the app in another language/framework. The rule-simplification feasibility analysis lives in [RULE-SIMPLIFICATION.md](RULE-SIMPLIFICATION.md).
+This document explains how the roster solver works, how to extend it, and what to watch out for. It also records the options for reimplementing the app in another language/framework. Planned features (cloud sync for projects, rule simplification) and their research are in [plan.md](plan.md).
 
 ---
 
@@ -150,7 +150,7 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 ### 1.9 Gotchas
 
 - Don't mutate `cfg` from the solver thread; it gets a copy.
-- `parse_days` raises `ValueError` for days outside the month; `validate()` catches it for the UI, but the simplifier (see [RULE-SIMPLIFICATION.md](RULE-SIMPLIFICATION.md)) should handle it too.
+- `parse_days` raises `ValueError` for days outside the month; `validate()` catches it for the UI, but the planned simplifier (see [plan.md](plan.md), Plan B) should handle it too.
 - Changing the month clears the roster but keeps day-numbered rules/fixed assignments — invalid days are caught at solve time. Rules are shared by all months of a project, so a rule with day 31 stays in February; `DayPicker` drops such days when you edit it.
 - Rules, `fixed` and `roster` refer to doctors by **name**; any new code path that renames or deletes doctors/shifts must also update the project (see `rename_doctor`, `rename_shift`, `store_cfg`).
 - `pair_same_day` and `group_hours` aren't standard per-day/per-doctor rules; read `_r_pair_same_day` and the report branch before touching them.
@@ -165,6 +165,7 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 - Rules, `fixed` and `roster` use doctor **names**; only roster `assignments` use employee ids. Duplicate assignment records from the roster app are merged on read.
 - `load` also accepts legacy single-month configs and plain roster-app `data.json` (missing extension keys are filled in, shift codes derived from names); `is_legacy(path)` tells the GUI to ask for a new path on Save.
 - Only the first organization of a multi-organization file is kept, and all employees are assigned to the first position.
+- Known limits that the planned cloud sync ([plan.md](plan.md), Plan A) has to fix first: `save` is not atomic (plain `write_text`), rules, `fixed` pins and `coverage` have no ids (only employees, shifts, rosters and assignments do), and rules/pins reference doctors by name and shifts by code. Do not build sync on top of these as they are.
 
 ---
 
@@ -191,3 +192,14 @@ The main constraint is **CP-SAT bindings**: OR-Tools ships official CP-SAT for C
    Best for multi-user/browser access, but it's two runtimes and the solver stays in another language — more moving parts than a desktop port.
 
 For a true "another language/framework" desktop reimplementation, **C# / Avalonia** is the recommended choice. A full port is a substantial separate project (the Qt GUI alone is ~1,600 lines), so the target stack and destination should be confirmed first (e.g. a sibling folder such as `../rosterkit-dotnet`).
+
+---
+
+## 3. Planned work
+
+[plan.md](plan.md) holds the plans, in the order they should be built:
+
+- **Plan A, cloud storage and multi-device sync:** research summary, recommended design (local-first files, revision check, three-way merge by id, a `SyncBackend` interface), merge rules, UX, security, phases and open decisions.
+- **Plan B, rule simplification:** the feasibility analysis (safe merge rule, algorithm, UX, effort) and how it interacts with Plan A.
+
+Neither is implemented. When you start one, update this guide (new modules in 1.2, config/sidecar fields in 1.3 and 1.10, a checklist if it touches the rule system).

@@ -376,6 +376,11 @@ Follow `project.py` closely (it is 280 lines and tested). Points where Zig diffe
   model, and write them back. The Python code preserves them by updating dicts in place; in Zig you must
   do it on purpose.
 - Duplicate assignment records in roster-app files are merged on read.
+- **Plan for sync (see `docs/plan.md`, Plan A).** Cloud sync of projects is planned for the Python app. Write
+  the Zig project code so it can follow: save atomically (temp file, then rename), keep JSON key order
+  stable, and keep the merge and migration logic as pure functions over JSON values with no UI or file
+  access. The planned design needs only HTTP and JSON (`std.http.Client`, `std.json`) and deliberately
+  avoids CRDT libraries, whose Rust cores you would have to wrap in C.
 - `weekend` is an organisation-level extension key: a list of one or two weekday numbers (Mon=0 .. Sun=6),
   stored next to `balance`. Files without it mean Friday only (`[4]`); the demo template uses Saturday +
   Sunday (`[5, 6]`). Read it through one helper (`weekend_days`) so the default lives in one place.
@@ -726,6 +731,8 @@ with colours and highlighting).
 Print this and tick it off.
 
 - [ ] OR-Tools and your wrapper built with the same C++ standard library; Zig sees only the C header.
+- [ ] Project save is atomic, and project/merge code does not touch the UI, so planned sync and rule
+      simplification (`docs/plan.md`) can be ported or added without a rewrite.
 - [ ] Pinned OR-Tools version, same as the Python oracle.
 - [ ] Objective offset included, objective divided by `obj_scale`.
 - [ ] Group literals fixed true for normal solves, assumptions only in diagnose mode (single worker).
@@ -755,7 +762,7 @@ Print this and tick it off.
 
 ## 16. Where to look when stuck
 
-- This repo: `docs/DEVELOPERS.md`, `src/rosterkit/solver.py` (the source of truth for the model),
+- This repo: `docs/DEVELOPERS.md`, `docs/plan.md` (planned sync and rule simplification), `src/rosterkit/solver.py` (the source of truth for the model),
   `report.py`, `project.py`, and `tests/`.
 - OR-Tools CP-SAT C++ docs and the `ortools/sat/` headers (`cp_model.h`, `cp_model_solver.h`).
 - CUI: `include/cui/cui.h` (it is heavily commented), `include/cui/cui_app.h`, the `examples/` folder,
