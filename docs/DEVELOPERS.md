@@ -1,61 +1,12 @@
 # Developer & Contributor Guide
 
-This document explains how the roster solver works, how to extend it, and what to watch out for. It also records the feasibility analysis for rule simplification and the options for reimplementing the app in another language/framework.
+This document explains how the roster solver works, how to extend it, and what to watch out for. It also records the options for reimplementing the app in another language/framework. The rule-simplification feasibility analysis lives in [RULE-SIMPLIFICATION.md](RULE-SIMPLIFICATION.md).
 
 ---
 
-## 1. Rule simplification — feasibility analysis
+## 1. Developer / contributor guide
 
-Rule simplification is feasible and low risk. Rules are plain data, and the day selector is already parsed by `parse_days()` and displayed by `format_days()` in `model.py`. Merging `days="1-2"` and `days="3"` into `days="1-3"` needs **no solver changes** — just a canonicalisation pass over `cfg["rules"]`.
-
-**Example from the current defaults:** rules #2 `Devon: off – day 1, 3-15` and #5 `Devon: off – day 23` are identical except for `days`, so they merge into `day 1, 3-15, 23` (25 rules → 24).
-
-### Safe merge rule
-
-Only merge rules where:
-
-- `type`, `enabled`, `mode`, `weight`, `doctors`, `shifts`, `weekdays`, `max`, `min`, etc. are **identical** (everything except `days` and `note`), and
-- the rule type is **per-day independent**:
-
-| Type | Can merge across days? | Why |
-|---|---|---|
-| `unavailable` | Yes (hard and soft) | Each selected day is an independent constraint/penalty |
-| `require` | Yes (hard and soft) | Same |
-| `prefer` | Yes | Penalty is additive per selected day |
-| `max_on_days` | **No** | "≤1 M on day 1" + "≤1 M on day 2" ≠ "≤1 M on days 1-2" |
-| `max_per_week` | No | No `days` field; weeks are structural |
-| `forbid_sequence` | No | Depends on adjacent days; no `days` field |
-| `shift_count`, `hours_range`, `pair_same_day`, `group_hours` | No | No day selector / non-independent semantics |
-
-### Merge algorithm
-
-1. Parse each rule's days. Empty string means all days; if either rule is empty, the merged rule stays empty.
-2. Union the day sets and format with `format_days()` (handles overlaps and ranges).
-3. Keep `weekdays` unchanged — don't expand weekday-only rules into explicit date lists, or they stop following month changes.
-4. Keep the first rule's position, join the notes, and drop the later rules.
-5. Leave disabled rules alone. Don't merge hard with soft or different weights — that changes the objective. Also dedupe exact duplicates (same fields and same day set).
-6. Run `validate()` before and after.
-
-A separate optional transform could combine rules with **identical days but different doctors** (e.g. Frankie and Gray both off on 1, 10, 15). That is semantically sound too, but it reduces per-rule control, so it should stay off by default.
-
-### UX and side effects
-
-- Add a "Simplify rules…" button in the Rules tab that opens a preview dialog (`#2 + #5 → merged rule`) with Apply/Cancel, then mark the config dirty.
-- Hard rules are grouped by enforcement literal for conflict diagnosis, so after merging, an infeasible problem will name the merged rule instead of the two original ones — semantically fine.
-
-### Effort
-
-~100–150 lines in `model.py` plus a preview dialog and tests:
-
-- union/format round-trips,
-- equivalence of solutions/objectives before and after simplification,
-- overlap and empty-days cases.
-
----
-
-## 2. Developer / contributor guide
-
-### 2.1 Big picture
+### 1.1 Big picture
 
 ```text
 *.rsproj.json ──► project.py ──► cfg (plain dict, one month) ──► model.validate()
@@ -75,7 +26,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
 
 `cfg` is the single source of truth for the **active month**: a JSON-serialisable dict, documented at the top of `model.py`. Everything else reads or writes it. A *project* (`project.py`, section 2.10) holds many months and shared rules; the GUI projects the active month into `cfg` and writes it back on save and on month switch.
 
-### 2.2 Files
+### 1.2 Files
 
 | File | Lines | Responsibility |
 |---|---:|---|
@@ -93,7 +44,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
 | `__init__.py` / `__main__.py` | 8 / 3 | `rosterkit [project.rsproj.json]` entry point |
 | `tests/` | | pytest suite (`uv run --group dev pytest`; `RS_SKIP_SLOW=1` skips the solver test) |
 
-### 2.3 Config layout
+### 1.3 Config layout
 
 ```json
 {
@@ -117,7 +68,7 @@ Important conventions:
 - Empty `days` means all days.
 - `select_days()` combines days and weekdays as AND.
 
-### 2.4 Rule system
+### 1.4 Rule system
 
 `RULE_TYPES` is the schema. Each field is `(key, kind, label, default)` with kinds: `doctors`, `shifts`, `weekdays`, `doctor`, `combos`, `days`, `int`, `weekday`, `mode`, `absence`.
 
@@ -136,7 +87,7 @@ Rule types: `unavailable` (default shifts = all), `require`, `prefer` (always so
   - `m.active_days(cfg)` returns the remaining active days per doctor (`ndays - not_joined` days). Leave days remain active.
   The GUI adds a dropdown for the `absence` kind in `RuleDialog`; rule descriptions read `Doctor: not yet joined / apprenticeship - day ...`.
 
-### 2.5 Solver (`solver.py`)
+### 1.5 Solver (`solver.py`)
 
 - Variables: `x[(doctor, day, shift)]` boolean.
 - Structural (always on): one shift per doctor per day.
@@ -154,13 +105,13 @@ Rule types: `unavailable` (default shifts = all), `require`, `prefer` (always so
 - Live progress: `solve()` attaches `_LiveCallback` (a `cp_model.CpSolverSolutionCallback`) via `solver.solve(model, solution_callback=...)`. Each improving solution records wall time, best objective, best bound and solution count under a separate lock; `live_progress()` returns a thread-safe snapshot for the GUI status bar.
 - `stop()` is thread-safe and calls `StopSearch()`.
 
-### 2.6 Report (`report.py`)
+### 1.6 Report (`report.py`)
 
 `stats()` counts shifts/hours/off days per doctor, plus `active_days` and `not_joined` from `m.active_days()`. `check()` re-derives everything independently of the solver: coverage, double-booking, fixed assignments, every enabled rule type, and the balance spread. Soft rules report informational text instead of failing. When you add a rule type, **you must add a branch here too**.
 
 For `not_joined` unavailable rules, `check()` verifies no duty on those days and reports `not joined N day(s), M active day(s)`. The hours-balance check applies the cap/spread only to **full-month** balanced doctors; part-month balanced doctors are reported as a soft prorated target against the full-month group's average FTE (target/actual hours, FTE, active-day count) and never cause a FAIL by themselves. `group_hours` compares FTE values (`hours * ndays / active_days` as exact `Fraction`s) against the full-month balanced range, falling back to the part-month range only when no full-month balanced doctor exists. Balanced doctors with zero active days are excluded.
 
-### 2.7 GUI (`gui.py`)
+### 1.7 GUI (`gui.py`)
 
 - Tabs (indices): 0 Rules, 1 Doctors, 2 Shifts & Coverage, 3 Fixed assignments, 4 Roster, 5 Report.
 - State: `self.project` / `self.roster_id` (open project and active month; `None` on the welcome page), `self.cfg` (active month), `self.path` (native project file, `None` for converted/new), `self.dirty`, `self.busy`, `self.roster_prev`; `changed()` records history and dirty state, `refresh_all()` rebuilds every tab after load.
@@ -182,7 +133,7 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 - `export_pdf` uses `QDesktopServices.openUrl` when the checkbox is on. CSV export is plain Python.
 - `closeEvent` prompts for unsaved changes (also for unsaved new/template/converted projects) and stops the solver.
 
-### 2.8 Adding a new rule type — checklist
+### 1.8 Adding a new rule type — checklist
 
 1. Add an entry to `RULE_TYPES` in `model.py` with fields/help/defaults.
 2. Add a `describe()` branch for readable text.
@@ -193,17 +144,17 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 
 If the rule needs a **new field kind** (not one of the existing eleven, e.g. `absence`), add widget creation in `RuleDialog._build()` and extraction in `RuleDialog.collect()`.
 
-### 2.9 Gotchas
+### 1.9 Gotchas
 
 - Don't mutate `cfg` from the solver thread; it gets a copy.
-- `parse_days` raises `ValueError` for days outside the month; `validate()` catches it for the UI, but the simplifier should handle it too.
+- `parse_days` raises `ValueError` for days outside the month; `validate()` catches it for the UI, but the simplifier (see [RULE-SIMPLIFICATION.md](RULE-SIMPLIFICATION.md)) should handle it too.
 - Changing the month clears the roster but keeps day-numbered rules/fixed assignments — invalid days are caught at solve time. Rules are shared by all months of a project, so a rule with day 31 stays in February; `DayPicker` drops such days when you edit it.
 - Rules, `fixed` and `roster` refer to doctors by **name**; any new code path that renames or deletes doctors/shifts must also update the project (see `rename_doctor`, `rename_shift`, `store_cfg`).
 - `pair_same_day` and `group_hours` aren't standard per-day/per-doctor rules; read `_r_pair_same_day` and the report branch before touching them.
 - Any new cfg mutation that should be undoable must end with `self.changed()`; if a mutation is followed by `changed()` only once, all edits inside that action form one undo step.
 - Run/lint: `uv sync`, `uv run rosterkit`, `uvx -q pyflakes src`. Tests: `uv run --group dev pytest` (offscreen Qt via `tests/conftest.py`; the slow solver test is skipped with `RS_SKIP_SLOW=1`).
 
-### 2.10 Project files (`project.py`)
+### 1.10 Project files (`project.py`)
 
 `project.load/save` read and write `.rsproj.json` (`{"format": "rsproj", "version": 1, "organizations": [org]}`), which follows the roster app's `data.json` layout (`positions`, `employees`, `shifts`, `rosters` with `assignments`) plus extension keys: employee `balanced`, shift `code`, organization `rules`, `coverage`, `balance`, `solver`, roster `fixed`.
 
@@ -214,7 +165,7 @@ If the rule needs a **new field kind** (not one of the existing eleven, e.g. `ab
 
 ---
 
-## 3. Reimplementation in another language/framework
+## 2. Reimplementation in another language/framework
 
 A detailed guide for the Zig + C wrapper + OR-Tools C++ + CUI route is in [`PORTING-GUIDE-ZIG.md`](PORTING-GUIDE-ZIG.md).
 
