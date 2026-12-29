@@ -39,7 +39,8 @@ class DayPicker(QWidget):
         for d in range(1, self._n + 1):
             b = QPushButton(str(d))
             b.setCheckable(True)
-            b.setFixedSize(34, 28)
+            b.setFixedSize(34, 26)
+            b.setStyleSheet("QPushButton:checked {background:#2563EB; color:white; font-weight:bold;}")
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             grid.addWidget(b, 1 + (first + d - 1) // 7, (first + d - 1) % 7)
@@ -59,6 +60,7 @@ class DayPicker(QWidget):
         v.addLayout(row)
         v.addWidget(self.summary)
         self.set_text(text)
+        self.setMinimumSize(self.sizeHint())
 
     # ------------------------------------------------------------ API
     def days(self) -> list[int]:
