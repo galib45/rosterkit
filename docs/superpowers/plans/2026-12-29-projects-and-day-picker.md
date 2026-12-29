@@ -14,8 +14,8 @@
 
 - Project file extension `.rsproj.json`; top-level `{"format": "rsproj", "version": 1, "organizations": [<exactly one org>]}`.
 - Org keys keep the roster-app names: `id, name, positions[{id,name}], employees[{id,name,position_id}], shifts[{id,name,start,end,duration}], rosters[{id,name,position_id,start,end,created_at,updated_at,assignments[{date,shift_id,employee_ids}]}]`. Extensions: employee `balanced`, shift `code`, org `rules`, `coverage`, `balance`, `solver`, roster `fixed`.
-- Rules, `fixed` and `roster` keep doctor *names* (as `cfg` does today); only `assignments` use employee ids.
-- Never load any roster, doctor or rule at startup. Never overwrite an opened legacy `.json` config on Save.
+- Rules, `fixed` and `roster` keep employee *names* (as `cfg` does today); only `assignments` use employee ids.
+- Never load any roster, employee or rule at startup. Never overwrite an opened legacy `.json` config on Save.
 - `days` rule field stays a string parsed by `model.parse_days`; empty = every day. No solver/rule semantics change.
 - Recents: max 10, most recent first, missing files pruned.
 - Python >= 3.11; no new runtime dependencies.
@@ -26,8 +26,8 @@
 - A recent project whose file was deleted or moved: pruned, no crash.
 - Opening a legacy `.json` config then pressing Save: asks for a new `.rsproj.json` path; legacy file untouched.
 - Day picker in 28/30/31-day months and for text such as `"1, 3-15, 23"` round-trips exactly; no selection means every day.
-- Switching roster/month with unsaved edits keeps the edits (rules, doctors) shared and the solved roster per month.
-- Shift `hours` float vs int (`7.0` vs `7`) and roster-app duplicate assignment records do not produce duplicate doctors.
+- Switching roster/month with unsaved edits keeps the edits (rules, employees) shared and the solved roster per month.
+- Shift `hours` float vs int (`7.0` vs `7`) and roster-app duplicate assignment records do not produce duplicate employees.
 
 ---
 
@@ -52,10 +52,10 @@
 **Interfaces:**
 - Consumes: `model.load/save`-style cfg dicts; `defaults.blank_config(year, month)`.
 - Produces (all in `project.py`):
-  - `new_project(name: str = "Untitled", year: int | None = None, month: int | None = None) -> dict` (blank project, one empty org, one position "Doctor", standard M/N/O shifts, one empty roster for the month)
+  - `new_project(name: str = "Untitled", year: int | None = None, month: int | None = None) -> dict` (blank project, one empty org, one position "Employee", standard M/N/O shifts, one empty roster for the month)
   - `from_cfg(cfg: dict, name: str = "Imported") -> dict`
   - `roster_ids(project: dict) -> list[tuple[str, str]]` (id, name; sorted by `start`)
-  - `to_cfg(project: dict, roster_id: str) -> dict` (full `cfg`: year/month, shifts with `code`/`hours`, coverage, doctors with `balanced`, balance, solver, rules, fixed, roster `{day: {code: [names]}}`)
+  - `to_cfg(project: dict, roster_id: str) -> dict` (full `cfg`: year/month, shifts with `code`/`hours`, coverage, employees with `balanced`, balance, solver, rules, fixed, roster `{day: {code: [names]}}`)
   - `store_cfg(project: dict, roster_id: str, cfg: dict) -> None` (writes shared parts back, adds/removes employees to match `cfg["doctors"]` keeping ids by name, regenerates the roster's `assignments`, bumps `updated_at`)
   - `add_roster(project: dict, year: int, month: int) -> str` (returns new id; raises `ValueError` if that month exists)
   - `load(path) -> dict` (detects: `format == "rsproj"` -> as is; a dict with `shifts` and `doctors` (legacy cfg) -> `from_cfg`; otherwise `ValueError`)
@@ -63,11 +63,11 @@
   - `is_legacy(path) -> bool`
 
 - [ ] **Step 1:** Tests in `test_project.py`:
-  - `test_roundtrip_preserves_cfg`: `to_cfg(from_cfg(c), rid)` equals `c` on keys `year, month, shifts, coverage, doctors, balance, rules, fixed, roster` (build `c` from `default_config()` with a hand-made 2-day `roster`).
-  - `test_store_then_to_cfg`: change a rule and add a doctor in cfg, `store_cfg`, `to_cfg` returns them.
+  - `test_roundtrip_preserves_cfg`: `to_cfg(from_cfg(c), rid)` equals `c` on keys `year, month, shifts, coverage, employees, balance, rules, fixed, roster` (build `c` from `default_config()` with a hand-made 2-day `roster`).
+  - `test_store_then_to_cfg`: change a rule and add an employee in cfg, `store_cfg`, `to_cfg` returns them.
   - `test_add_roster_second_month_shares_rules`: both months' `to_cfg` have equal `rules`; adding the same month raises `ValueError`.
   - `test_load_legacy_and_garbage`: legacy cfg file loads; `{}` and invalid JSON raise.
-  - `test_assignments_dedupe_and_float_hours`: an `assignments` list with a repeated record and shift `duration` 7.0 gives no duplicated doctor and `hours == 7`.
+  - `test_assignments_dedupe_and_float_hours`: an `assignments` list with a repeated record and shift `duration` 7.0 gives no duplicated employee and `hours == 7`.
 - [ ] **Step 2:** Run `uv run pytest tests/test_project.py -q`. Expected: FAIL (module missing).
 - [ ] **Step 3:** Implement per the signatures. Dates/ids: `uuid4` strings, ISO dates. Keep one position; new employees get its id.
 - [ ] **Step 4:** Run the tests. Expected: all pass.
@@ -124,7 +124,7 @@
 - Consumes: `project.*`, `recents.push/prune`, `WelcomePage`.
 - Produces in `MainWindow`: attributes `project: dict | None`, `roster_id: str | None`; methods `open_project(path: str | None = None) -> bool`, `new_project() -> None`, `switch_roster(rid: str) -> None`, `new_month() -> None`, `_store_active() -> None` (calls `project.store_cfg`), `_show_welcome() -> None`.
 
-- [ ] **Step 1:** Startup: central widget becomes a `QStackedWidget` (welcome page, tabs). `self.cfg = blank_config()`, `self.project = None`; welcome page shown unless a `path` argument is given. Actions needing a project (save, solve, import, exports, rule/doctor tabs) disabled while on welcome; `_enable_project_actions(bool)`.
+- [ ] **Step 1:** Startup: central widget becomes a `QStackedWidget` (welcome page, tabs). `self.cfg = blank_config()`, `self.project = None`; welcome page shown unless a `path` argument is given. Actions needing a project (save, solve, import, exports, rule/employee tabs) disabled while on welcome; `_enable_project_actions(bool)`.
 - [ ] **Step 2:** `open_project(path)`: unsaved check (`_confirm_discard`), `project.load`, on failure `QMessageBox.critical` and stay put (no recents change); on success set `project`, `roster_id` (latest roster), `self.cfg = project.to_cfg(...)`, `path = None` if legacy else the path, push to recents (`QSettings` key `recent_projects`), `refresh_all`, `_reset_history`, show tabs.
 - [ ] **Step 3:** `new_project()` (Ctrl+N, asks name and first month via a small dialog), `new_default_cfg` becomes "New project from demo template" using `project.from_cfg(default_config())`. Remove the `blank` "New" action that bypassed projects.
 - [ ] **Step 4:** Toolbar: roster combo (names from `roster_ids`) plus "New month..." button -> `project.add_roster` then switch. `switch_roster` calls `_store_active()` first, then loads the other month; undo history reset.

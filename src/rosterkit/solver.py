@@ -1,4 +1,4 @@
-"""CP-SAT model for the duty roster."""
+"""CP-SAT model for the roster."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ class _Builder:
                 need = int(cfg["coverage"].get(s, [0] * 7)[wd])
                 mdl.Add(sum(x[d, t, s] for d in self.docs) == need).OnlyEnforceIf(g)
 
-        # one shift per doctor per day (structural, always on)
+        # one shift per employee per day (structural, always on)
         for d in self.docs:
             for t in self.days:
                 mdl.AddAtMostOne(x[d, t, s] for s in self.codes)
@@ -78,8 +78,8 @@ class _Builder:
                 mdl.Add(x[key] == 1).OnlyEnforceIf(g)
 
         # hours balance
-        # Full-month balanced doctors share the hard spread cap and spread objective.
-        # Part-month (not_joined) balanced doctors are excluded from that hard spread:
+        # Full-month balanced employees share the hard spread cap and spread objective.
+        # Part-month (not_joined) balanced employees are excluded from that hard spread:
         # their fractional active-day load makes a 1-hour FTE cap brittle. They instead
         # get a soft target matching the full-month group's average FTE rate.
         active = m.active_days(cfg)
@@ -88,7 +88,7 @@ class _Builder:
         bal = [d for d in bal_all if active_count.get(d, 0) > 0]
         full = [d for d in bal if active_count[d] == self.ndays]
         part = [d for d in bal if active_count[d] < self.ndays]
-        # Doctors considered in the integer scaling: balanced doctors plus group_hours members.
+        # Employees considered in the integer scaling: balanced employees plus group_hours members.
         relevant = set(bal_all)
         for r in cfg["rules"]:
             if r.get("enabled", True) and r["type"] == "group_hours":
@@ -134,7 +134,7 @@ class _Builder:
                     balance_terms.append(w * spread * target_k)
                 self.hi, self.lo = hi, lo
             elif not full and len(part) >= 2:
-                # No full-month anchor: softly balance part-month doctors against
+                # No full-month anchor: softly balance part-month employees against
                 # each other, but do not make their fractional spread a hard cap.
                 norms = [n[d] for d in part]
                 hi, lo = mdl.NewIntVar(0, dom, "hi"), mdl.NewIntVar(0, dom, "lo")
@@ -203,7 +203,7 @@ class _Builder:
                     if (sa, sb) not in allowed:
                         self.mdl.Add(self.x[a, t, sa] + self.x[b, t, sb] <= 1).OnlyEnforceIf(g)
             w = int(r.get("workday_weight", 0))
-            if w:  # the coverer really works on any day either of them is on duty: minimise those days
+            if w:  # the coverer really works on any day either of them is working: minimise those days
                 busy = self.mdl.NewBoolVar("")
                 wa, wb = self.work(a, t, self.codes), self.work(b, t, self.codes)
                 self.mdl.Add(busy >= wa)
@@ -213,7 +213,7 @@ class _Builder:
 
     def _r_group_hours(self, r, label):
         if self.hi is None:
-            return  # needs at least two balanced doctors to define the range
+            return  # needs at least two balanced employees to define the range
         g = self.group(label)
         docs = m.rule_doctors(self.cfg, r)
         n, tol = len(docs), int(r.get("tolerance", 0)) * self._norm_scale
@@ -223,7 +223,7 @@ class _Builder:
             if factor:
                 total += factor * sum(self.hours[s] * self.x[d, t, s]
                                       for t in self.days for s in self.codes)
-        # per-head FTE hours of the group must fall inside the balanced doctors' [lowest, highest] band
+        # per-head FTE hours of the group must fall inside the balanced employees' [lowest, highest] band
         self.mdl.Add(total >= n * self.lo - tol).OnlyEnforceIf(g)
         self.mdl.Add(total <= n * self.hi + tol).OnlyEnforceIf(g)
 
@@ -235,7 +235,7 @@ class _Builder:
         for d in m.rule_doctors(self.cfg, r):
             for t in m.select_days(self.cfg, r):
                 work = self.work(d, t, shifts)
-                if soft:  # penalise each required day the doctor does not work
+                if soft:  # penalise each required day the employee does not work
                     self.penalties.append(w * (1 - work))
                 else:
                     self.mdl.Add(work == 1).OnlyEnforceIf(g)

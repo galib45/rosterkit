@@ -1,16 +1,16 @@
 """Demo template: a small January 2027 roster that shows every rule type and feature.
 
-Every doctor name below is invented. What each part demonstrates:
+Every employee name below is invented. What each part demonstrates:
 
-  * Shifts and coverage: Morning 7 h, Night 17 h, Outdoor 6 h; Outdoor is not staffed on the weekend.
-  * Balancing: balanced doctors share the hours evenly (spread cap 1 h); Avery and Blake are not
+  * Shifts and coverage: Morning 7 h, Night 17 h, Afternoon 6 h; Afternoon is not staffed on the weekend.
+  * Balancing: balanced employees share the hours evenly (spread cap 1 h); Avery and Blake are not
     balanced individually but as a pair (see "Group workload").
   * unavailable: leave as a day range, a day list, whole weekdays, single shifts, a soft
     ("rather not") variant, and "not yet joined" (blocks the days, prorates the soft workload target).
   * require / prefer: a hard requirement, a soft requirement, and weighted preferences.
   * max_per_week, max_on_days, shift_count (hard and soft), hours_range.
-  * forbid_sequence: hard and soft, for everyone or for a subset of doctors.
-  * pair_same_day + group_hours: Blake covers Avery's duties.
+  * forbid_sequence: hard and soft, for everyone or for a subset of employees.
+  * pair_same_day + group_hours: Blake covers Avery's work.
   * fixed: two pinned assignments.
 """
 
@@ -33,13 +33,13 @@ DEFAULT_CONFIG = {
     "shifts": [
         {"code": "M", "name": "Morning", "hours": 7},
         {"code": "N", "name": "Night", "hours": 17},
-        {"code": "O", "name": "Outdoor", "hours": 6},
+        {"code": "A", "name": "Afternoon", "hours": 6},
     ],
     # Mon..Sun
     "coverage": {
         "M": [1, 1, 1, 1, 1, 1, 1],
         "N": [1, 1, 1, 1, 1, 1, 1],
-        "O": [2, 2, 2, 2, 2, 0, 0],
+        "A": [2, 2, 2, 2, 2, 0, 0],
     },
     "doctors": [
         {"name": "Avery", "balanced": False},
@@ -55,14 +55,14 @@ DEFAULT_CONFIG = {
     "weekend": [SAT, SUN],  # 1 or 2 weekdays, tinted in the Roster tab and PDF (Shifts & Coverage)
     # Pinned cells (Fixed assignments tab)
     "fixed": [
-        {"day": 5, "shift": "O", "doctor": "Harper"},
+        {"day": 5, "shift": "A", "doctor": "Harper"},
         {"day": 20, "shift": "M", "doctor": "Gray"},
     ],
     "rules": [
         # --- unavailable / off: every way to say "not available" ---
         _r("unavailable", "Casey on leave Jan 15-19 (a day range)", doctors=["Casey"], days="15-19",
            weekdays=[], shifts=[]),
-        _r("unavailable", "Devon not yet joined: duty starts Jan 10 (soft, prorated target)",
+        _r("unavailable", "Devon not yet joined: work starts Jan 10 (soft, prorated target)",
            doctors=["Devon"], absence="not_joined", days="1-9", weekdays=[], shifts=[]),
         _r("unavailable", "Emery off Jan 2 and Jan 21-25 (a day list with a range)", doctors=["Emery"],
            days="2, 21-25", weekdays=[], shifts=[]),
@@ -94,8 +94,8 @@ DEFAULT_CONFIG = {
            shifts=["M"], max=2),
         _r("shift_count", "Gray works 3 to 6 Nights in the month (hard range)", doctors=["Gray"],
            shifts=["N"], min=3, max=6, mode="hard"),
-        _r("shift_count", "Harper should have 4 to 8 Outdoor shifts (soft range)", doctors=["Harper"],
-           shifts=["O"], min=4, max=8, mode="soft", weight=5),
+        _r("shift_count", "Harper should have 4 to 8 Afternoon shifts (soft range)", doctors=["Harper"],
+           shifts=["A"], min=4, max=8, mode="soft", weight=5),
         _r("hours_range", "Gray's monthly hours stay between 120 and 140", doctors=["Gray"], min=120,
            max=140),
         # --- rest rules: day -> next day ---
@@ -103,16 +103,16 @@ DEFAULT_CONFIG = {
            mode="hard", weight=10),
         _r("forbid_sequence", "No Morning right after a Night (movable doctors)", doctors=MOVABLE,
            first=["N"], then=["M"], mode="hard", weight=10),
-        _r("forbid_sequence", "Minimise any duty after a Night (movable doctors, soft)",
+        _r("forbid_sequence", "Minimise any shift after a Night (movable doctors, soft)",
            doctors=MOVABLE, first=["N"], then=[], mode="soft", weight=10),
-        # --- Blake covers Avery's duties ---
+        # --- Blake covers Avery's work ---
         _r("unavailable", "Avery no Nights (the covered doctor)", doctors=["Avery"], days="",
            weekdays=[], shifts=["N"]),
         _r("unavailable", "Blake no Night on Saturdays", doctors=["Blake"], days="", weekdays=[SAT],
            shifts=["N"]),
-        _r("pair_same_day", "Blake covers Avery (same day: Avery M + Blake N; Wed: both Outdoor)",
+        _r("pair_same_day", "Blake covers Avery (same day: Avery M + Blake N; Wed: both Afternoon)",
            a="Avery", b="Blake", combos=[{"a": "M", "b": "N", "weekdays": []},
-                                         {"a": "O", "b": "O", "weekdays": [WED]}],
+                                         {"a": "A", "b": "A", "weekdays": [WED]}],
            workday_weight=10),
         _r("group_hours", "Avery + Blake balanced together as two doctors (combined = 2 x range)",
            doctors=["Avery", "Blake"], tolerance=0),
@@ -128,7 +128,7 @@ def default_config() -> dict:
 
 
 def blank_config(year: int | None = None, month: int | None = None) -> dict:
-    """Start-from-scratch configuration: standard shift scaffold, no doctors, rules or coverage."""
+    """Start-from-scratch configuration: standard shift scaffold, no employees, rules or coverage."""
     today = dt.date.today()
     cfg = default_config()
     cfg["year"] = int(year if year is not None else today.year)

@@ -15,7 +15,7 @@ from . import model as m
 
 
 def _clean_name(name: str) -> str:
-    return re.sub(r"^\s*dr\.?\s+", "", name, flags=re.IGNORECASE).strip()
+    return re.sub(r"^\s*(?:dr|mr|mrs|ms|mx|prof)\.?\s+", "", name, flags=re.IGNORECASE).strip()
 
 
 def list_rosters(path: str | Path) -> list[dict]:
@@ -31,7 +31,7 @@ def list_rosters(path: str | Path) -> list[dict]:
 
 def _map_shift(cfg: dict, shift: dict) -> str | None:
     name = shift.get("name", "").strip().lower()
-    for s in cfg["shifts"]:  # exact name, then "Emergency Morning" -> "Morning"
+    for s in cfg["shifts"]:  # exact name, then "Early Morning" -> "Morning"
         if s["name"].lower() == name:
             return s["code"]
     for s in cfg["shifts"]:
@@ -69,7 +69,7 @@ def convert(cfg: dict, entry: dict) -> tuple[int, int, dict, list[str]]:
             elif name not in slot:  # the export can contain duplicate records
                 slot.append(name)
     if unknown_docs:
-        warnings.append("Not in the doctor list (skipped): " + ", ".join(sorted(unknown_docs)))
+        warnings.append("Not in the employee list (skipped): " + ", ".join(sorted(unknown_docs)))
     if unknown_shifts:
         warnings.append("Unmatched shifts (skipped): " + ", ".join(sorted(unknown_shifts)))
     if other_month:

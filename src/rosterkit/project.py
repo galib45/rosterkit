@@ -1,4 +1,4 @@
-"""Project files: one organization with shared doctors/shifts/rules and many monthly rosters.
+"""Project files: one organization with shared employees/shifts/rules and many monthly rosters.
 
 The file follows the roster app's data.json layout (organizations -> positions, employees, shifts,
 rosters with assignments) plus extension keys: employee ``balanced``, shift ``code``, org ``rules``,
@@ -22,7 +22,7 @@ VERSION = 1
 EXTENSION = ".rsproj.json"
 
 _DEFAULT_SHIFTS = [("M", "Morning", "08:00:00", "15:00:00", 7), ("N", "Night", "15:00:00", "08:00:00", 17),
-                   ("O", "Outdoor", "08:00:00", "14:00:00", 6)]
+                   ("A", "Afternoon", "12:00:00", "18:00:00", 6)]
 
 
 def _id() -> str:
@@ -71,7 +71,7 @@ def new_project(name: str = "Untitled", year: int | None = None, month: int | No
     today = dt.date.today()
     year = int(year if year is not None else today.year)
     month = int(month if month is not None else today.month)
-    pos = {"id": _id(), "name": "Doctor"}
+    pos = {"id": _id(), "name": "Employee"}
     org = {
         "id": _id(), "name": name, "positions": [pos], "employees": [],
         "shifts": [{"id": _id(), "name": n, "code": c, "start": s, "end": e, "duration": h}
@@ -155,7 +155,7 @@ def store_cfg(project: dict, roster_id: str, cfg: dict) -> None:
         employees.append(e)
     org["employees"] = employees
     names, codes = {e["name"] for e in employees}, {s["code"] for s in shifts}
-    for other in org["rosters"]:  # drop other months' pins for deleted doctors/shifts
+    for other in org["rosters"]:  # drop other months' pins for deleted employees/shifts
         other["fixed"] = [f for f in other.get("fixed", []) if f["doctor"] in names and f["shift"] in codes]
     org["coverage"] = copy.deepcopy(cfg["coverage"])
     org["balance"] = copy.deepcopy(cfg["balance"])
@@ -227,7 +227,7 @@ def _normalize(data: dict) -> dict:
     data["organizations"] = [orgs[0]]
     org = orgs[0]
     org.setdefault("name", "Untitled")
-    org.setdefault("positions", [{"id": _id(), "name": "Doctor"}])
+    org.setdefault("positions", [{"id": _id(), "name": "Employee"}])
     org.setdefault("employees", [])
     org.setdefault("shifts", [])
     org.setdefault("rosters", [])

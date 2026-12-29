@@ -12,8 +12,8 @@ DATA = Path(__file__).parent / "data" / "sample_data.json"
 
 
 def _cfg(sample_cfg):
-    sample_cfg["roster"] = {"1": {"M": ["Avery"], "N": ["Casey"], "O": []},
-                            "2": {"M": [], "N": ["Avery"], "O": ["Casey", "Devon"]}}
+    sample_cfg["roster"] = {"1": {"M": ["Avery"], "N": ["Casey"], "A": []},
+                            "2": {"M": [], "N": ["Avery"], "A": ["Casey", "Devon"]}}
     return sample_cfg
 
 
@@ -85,7 +85,7 @@ def test_sample_data_json_importable():
     entry = importer.list_rosters(DATA)[0]
     y, mo, roster, _w = importer.convert(cfg, entry)
     assert (y, mo) == (2026, 12)
-    assert roster["1"]["O"] == ["Casey", "Harper"]
+    assert roster["1"]["A"] == ["Casey", "Harper"]
 
 
 def _two_months(sample_cfg):
@@ -93,7 +93,7 @@ def _two_months(sample_cfg):
     r1 = project.roster_ids(p)[0][0]
     r2 = project.add_roster(p, 2027, 2)
     c2 = project.to_cfg(p, r2)
-    c2["roster"] = {"1": {"M": ["Avery"], "N": [], "O": []}}
+    c2["roster"] = {"1": {"M": ["Avery"], "N": [], "A": []}}
     c2["fixed"] = [{"day": 2, "shift": "M", "doctor": "Avery"}]
     project.store_cfg(p, r2, c2)
     return p, r1, r2

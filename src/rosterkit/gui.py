@@ -121,7 +121,7 @@ def shift_color(cfg, code):
 
 
 class RichTextDelegate(QStyledItemDelegate):
-    """Paints items whose DisplayRole holds Qt rich text (e.g. coloured + dimmed doctor names)."""
+    """Paints items whose DisplayRole holds Qt rich text (e.g. coloured + dimmed employee names)."""
 
     def paint(self, painter, option, index):
         opt = QStyleOptionViewItem(option)
@@ -218,10 +218,10 @@ class CombosEditor(QWidget):
         grid.setContentsMargins(8, 4, 4, 4)
         ca, cb = self._shift_cb(c.get("a")), self._shift_cb(c.get("b"))
         top = QHBoxLayout()
-        top.addWidget(QLabel("Covered doctor works"))
+        top.addWidget(QLabel("Covered works"))
         top.addWidget(ca)
         top.addSpacing(12)
-        top.addWidget(QLabel("covering doctor works"))
+        top.addWidget(QLabel("Covering works"))
         top.addWidget(cb)
         top.addStretch(1)
         days = {}
@@ -386,7 +386,7 @@ class RuleDialog(FormDialog):
             elif kind == "absence":
                 cb = QComboBox()
                 cb.addItem("Leave / day off (full-month workload)", "leave")
-                cb.addItem("Not yet joined / apprenticeship (prorated workload)", "not_joined")
+                cb.addItem("Not yet joined / onboarding (prorated workload)", "not_joined")
                 cb.setCurrentIndex(max(0, cb.findData(val)))
                 self.fields_form.addRow(label, cb)
                 self.widgets[key] = (kind, cb)
@@ -429,7 +429,7 @@ class RuleDialog(FormDialog):
         if "min" in r and "max" in r and r["min"] > r["max"]:
             raise ValueError("Min must be ≤ max")
         if r["type"] == "pair_same_day" and r.get("a") == r.get("b"):
-            raise ValueError("Choose two different doctors")
+            raise ValueError("Choose two different employees")
         return r
 
 
@@ -445,7 +445,7 @@ class FixedDialog(FormDialog):
         self.doc.addItems(m.doctor_names(cfg))
         self.form.addRow("Days", self.days)
         self.form.addRow("Shift", self.shift)
-        self.form.addRow("Doctor", self.doc)
+        self.form.addRow("Employee", self.doc)
         self.finish()
 
     def collect(self):
@@ -456,13 +456,13 @@ class FixedDialog(FormDialog):
 
 
 class DayDialog(FormDialog):
-    """Choose doctors for each slot of one day; result replaces that day's fixed assignments."""
+    """Choose employees for each slot of one day; result replaces that day's fixed assignments."""
 
     def __init__(self, parent, cfg, day):
         super().__init__(parent, f"Pin day {day}")
         self.cfg, self.day = cfg, day
         date = dt.date(int(cfg["year"]), int(cfg["month"]), day)
-        self.vbox.insertWidget(0, hint(f"{date:%A %d %B %Y} - choose doctors to pin. "
+        self.vbox.insertWidget(0, hint(f"{date:%A %d %B %Y} - choose employees to pin. "
                                        "Leave a slot blank to let the solver choose."))
         cur = cfg.get("roster", {}).get(str(day), {})
         pinned = {}
@@ -487,7 +487,7 @@ class DayDialog(FormDialog):
         picks = [(c, cb.currentText()) for c, cb in self.slots if cb.currentText()]
         docs = [d for _c, d in picks]
         if len(docs) != len(set(docs)):
-            raise ValueError("A doctor can only take one slot per day")
+            raise ValueError("An employee can only take one slot per day")
         return [{"day": self.day, "shift": c, "doctor": d} for c, d in picks]
 
 
@@ -590,7 +590,7 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.tabs)
         self.setCentralWidget(self.pages)
         self.tabs.addTab(self._tab_rules(), "Rules")
-        self.tabs.addTab(self._tab_doctors(), "Doctors")
+        self.tabs.addTab(self._tab_doctors(), "Employees")
         self.tabs.addTab(self._tab_settings(), "Shifts && Coverage")
         self.tabs.addTab(self._tab_fixed(), "Fixed assignments")
         self.tabs.addTab(self._tab_roster(), "Roster")
@@ -708,7 +708,7 @@ class MainWindow(QMainWindow):
         w = QWidget()
         v = QVBoxLayout(w)
         self.rule_filter = QLineEdit()
-        self.rule_filter.setPlaceholderText("Filter rules (doctor, type, note...)")
+        self.rule_filter.setPlaceholderText("Filter rules (employee, type, note...)")
         self.rule_filter.setClearButtonEnabled(True)
         self.rule_filter.textChanged.connect(self._filter_rules)
         row = button_row(
@@ -826,7 +826,7 @@ class MainWindow(QMainWindow):
         self.changed()
         self.refresh_rules([i + step for i in sel])
 
-    # ------------------------------------------------------------ Doctors tab
+    # ------------------------------------------------------------ Employees tab
     def _tab_doctors(self):
         SP = QStyle.StandardPixmap
         w = QWidget()
@@ -837,10 +837,10 @@ class MainWindow(QMainWindow):
             button("Delete", self.doc_del, SP.SP_TrashIcon, self.st), None,
             button("Up", lambda: self.doc_move(-1), SP.SP_ArrowUp, self.st),
             button("Down", lambda: self.doc_move(1), SP.SP_ArrowDown, self.st)))
-        v.addWidget(hint("Tick 'Balanced' for doctors whose total hours are balanced against each other "
-                         "(cap and weight in Shifts & Coverage). Part-month (not yet joined) doctors get a "
+        v.addWidget(hint("Tick 'Balanced' for employees whose total hours are balanced against each other "
+                         "(cap and weight in Shifts & Coverage). Part-month (not yet joined) employees get a "
                          "soft prorated target instead of the hard cap. Untick for fixed rosters."))
-        self.doc_t = make_table(["Doctor", "Balanced", "Rules", "Fixed", "Hours", "Off days"], stretch=0,
+        self.doc_t = make_table(["Employee", "Balanced", "Rules", "Fixed", "Hours", "Off days"], stretch=0,
                                 multi=False)
         self.doc_t.itemChanged.connect(self._doc_item_changed)
         self.doc_t.doubleClicked.connect(lambda _i: self.doc_rename())
@@ -875,7 +875,7 @@ class MainWindow(QMainWindow):
         self.changed()
 
     def doc_add(self):
-        n, ok = QInputDialog.getText(self, "Add doctor", "Name:")
+        n, ok = QInputDialog.getText(self, "Add employee", "Name:")
         n = n.strip()
         if ok and n:
             if n in m.doctor_names(self.cfg):
@@ -889,7 +889,7 @@ class MainWindow(QMainWindow):
         old = self._sel_doc()
         if not old:
             return
-        new, ok = QInputDialog.getText(self, "Rename doctor", f"New name for {old}:", text=old)
+        new, ok = QInputDialog.getText(self, "Rename employee", f"New name for {old}:", text=old)
         new = new.strip()
         if not ok or not new or new == old:
             return
@@ -919,14 +919,14 @@ class MainWindow(QMainWindow):
     def doc_del(self):
         n = self._sel_doc()
         if not n or QMessageBox.question(
-                self, "Delete doctor", f"Delete {n}?\n\nThey are removed from all rules and fixed "
+                self, "Delete employee", f"Delete {n}?\n\nThey are removed from all rules and fixed "
                 "assignments; rules that only applied to them are deleted.") != QMessageBox.StandardButton.Yes:
             return
         self.cfg["doctors"] = [d for d in self.cfg["doctors"] if d["name"] != n]
         keep = []
         for r in self.cfg["rules"]:
             if n in (r.get("a"), r.get("b")):
-                continue  # covered-doctor rule needs both doctors
+                continue  # covered-employee rule needs both employees
             if n in (r.get("doctors") or []):
                 r["doctors"] = [x for x in r["doctors"] if x != n]
                 if not r["doctors"]:
@@ -981,7 +981,7 @@ class MainWindow(QMainWindow):
         gv.addWidget(self.shift_t)
         v.addWidget(g)
 
-        g = QGroupBox("Required doctors per shift and weekday")
+        g = QGroupBox("Required employees per shift and weekday")
         gv = QVBoxLayout(g)
         self.cov_t = make_table(m.WEEKDAYS, select_rows=False)
         self.cov_t.verticalHeader().setVisible(True)
@@ -1010,7 +1010,7 @@ class MainWindow(QMainWindow):
             cb.currentIndexChanged.connect(self._weekend_changed)
         v.addWidget(g)
 
-        g = QGroupBox("Hours balance (balanced doctors)")
+        g = QGroupBox("Hours balance (balanced employees)")
         f = QFormLayout(g)
         self.cap_cb = QCheckBox("Limit spread to")
         self.cap_sb = QSpinBox()
@@ -1019,7 +1019,7 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         row.addWidget(self.cap_cb)
         row.addWidget(self.cap_sb)
-        row.addWidget(hint("(max hours - min hours among full-month balanced doctors; hard constraint)"))
+        row.addWidget(hint("(max hours - min hours among full-month balanced employees; hard constraint)"))
         row.addStretch(1)
         f.addRow("Spread cap", row)
         self.bw_sb = QSpinBox()
@@ -1187,11 +1187,11 @@ class MainWindow(QMainWindow):
             button("Add...", self.fixed_add, SP.SP_FileDialogNewFolder, self.st),
             button("Delete", self.fixed_del, SP.SP_TrashIcon, self.st),
             button("Clear all", self.fixed_clear), None,
-            button("Lock doctor from roster...", self.lock_doctor)))
-        v.addWidget(hint("Fixed assignments are always kept by the solver. 'Lock doctor from roster' freezes a "
-                         "doctor's whole current schedule (e.g. Avery/Blake); single days can be pinned in "
+            button("Lock employee from roster...", self.lock_doctor)))
+        v.addWidget(hint("Fixed assignments are always kept by the solver. 'Lock employee from roster' freezes an "
+                         "employee's whole current schedule (e.g. Avery/Blake); single days can be pinned in "
                          "the Roster tab."))
-        self.fixed_t = make_table(["Day", "Date", "Shift", "Doctor"], stretch=3)
+        self.fixed_t = make_table(["Day", "Date", "Shift", "Employee"], stretch=3)
         QShortcut(QKeySequence.StandardKey.Delete, self.fixed_t, self.fixed_del)
         v.addWidget(self.fixed_t)
         return w
@@ -1246,9 +1246,9 @@ class MainWindow(QMainWindow):
 
     def lock_doctor(self):
         if not self.cfg.get("roster"):
-            QMessageBox.information(self, "No roster", "Solve first, then lock a doctor's schedule.")
+            QMessageBox.information(self, "No roster", "Solve first, then lock an employee's schedule.")
             return
-        n, ok = QInputDialog.getItem(self, "Lock doctor", "Freeze the current schedule of:",
+        n, ok = QInputDialog.getItem(self, "Lock employee", "Freeze the current schedule of:",
                                      m.doctor_names(self.cfg), 0, False)
         if not ok:
             return
@@ -1269,11 +1269,11 @@ class MainWindow(QMainWindow):
             button("Export PDF...", self.export_pdf, SP.SP_FileDialogContentsView, self.st),
             self._open_pdf_chk(), None,
             button("Export CSV...", self.export_csv, SP.SP_ArrowDown, self.st)))
-        v.addWidget(hint(f"{LOCK} = fixed assignment. Double-click a day to pin doctors, then re-solve."))
+        v.addWidget(hint(f"{LOCK} = fixed assignment. Double-click a day to pin employees, then re-solve."))
 
-        # doctor highlighting controls
+        # employee highlighting controls
         hrow = QHBoxLayout()
-        hrow.addWidget(QLabel("Highlight doctors:"))
+        hrow.addWidget(QLabel("Highlight employees:"))
         self.hl_cbs, self.hl_swatches = [], []
         for k in range(2):
             sw = QLabel()
@@ -1306,7 +1306,7 @@ class MainWindow(QMainWindow):
         self.day_t.doubleClicked.connect(lambda _i: self.pin_day())
         self.day_t.setItemDelegate(RichTextDelegate(self.day_t))
         self.day_t.setWordWrap(False)
-        self.cal_t = make_table(["Doctor"], select_rows=True)
+        self.cal_t = make_table(["Employee"], select_rows=True)
         self.cal_t.horizontalHeader().setMinimumSectionSize(28)
         split.addWidget(self.day_t)
         split.addWidget(self.cal_t)
@@ -1324,7 +1324,7 @@ class MainWindow(QMainWindow):
         return cb
 
     def _highlight(self):
-        """-> {doctor: colour} for the up to two highlighted doctors."""
+        """-> {employee: colour} for the up to two highlighted employees."""
         out = {}
         for cb, col in zip(self.hl_cbs, HIGHLIGHT_COLORS):
             d = cb.currentData()
@@ -1333,7 +1333,7 @@ class MainWindow(QMainWindow):
         return out
 
     def _doc_cell_html(self, docs, fixed_here, hl):
-        """Rich text for a by-day cell: highlighted doctors coloured + bold, others dimmed."""
+        """Rich text for a by-day cell: highlighted employees coloured + bold, others dimmed."""
         parts = []
         for d in docs:
             txt = html.escape(d) + (f" {LOCK}" if d in fixed_here else "")
@@ -1357,7 +1357,7 @@ class MainWindow(QMainWindow):
         bold = QFont()
         bold.setBold(True)
 
-        # keep highlight selectors in sync with the doctor list
+        # keep highlight selectors in sync with the employee list
         for cb in self.hl_cbs:
             cur = cb.currentData()
             if [cb.itemData(i) for i in range(cb.count())] != [None] + names:
@@ -1420,10 +1420,10 @@ class MainWindow(QMainWindow):
                 t.setItem(i, col, it)
         self._fit_day_columns()
 
-        # by doctor (calendar)
+        # by employee (calendar)
         ct = self.cal_t
         st = report.stats(c, roster) if roster else {}
-        heads = ["Doctor"] + [f"{m.WEEKDAYS[m.weekday(c, d)][:2]}\n{d}" for d in range(1, n + 1)] \
+        heads = ["Employee"] + [f"{m.WEEKDAYS[m.weekday(c, d)][:2]}\n{d}" for d in range(1, n + 1)] \
             + codes + ["Hours", "Off"]
         ct.setColumnCount(len(heads))
         ct.setHorizontalHeaderLabels(heads)
@@ -1451,7 +1451,7 @@ class MainWindow(QMainWindow):
                     it.setBackground(wbg)
                 if s:
                     col = shift_color(c, s)
-                    if row_dim:  # dim the shift colours of the other doctors
+                    if row_dim:  # dim the shift colours of the other employees
                         col = QColor(col.red() // 2 + 128, col.green() // 2 + 128, col.blue() // 2 + 128)
                     it.setBackground(col)
                     it.setForeground(QBrush(QColor(DIM_COLOR if row_dim else "#222222")))
@@ -1557,7 +1557,7 @@ class MainWindow(QMainWindow):
         parts.append("</table>")
         codes = m.shift_codes(c)
         st = report.stats(c, roster)
-        parts.append("<h3>Workload</h3><table cellspacing=0><tr><th>Doctor</th>"
+        parts.append("<h3>Workload</h3><table cellspacing=0><tr><th>Employee</th>"
                      + "".join(f"<th>{e(m.shift_name(c, s))}</th>" for s in codes)
                      + "<th>Hours</th><th>Off days</th><th>Balanced</th></tr>")
         for d in c["doctors"]:
@@ -1576,9 +1576,9 @@ class MainWindow(QMainWindow):
                     if nxt:
                         rows.append(f"<tr><td>{e(d)}</td><td>day {t}</td><td>day {t + 1}: "
                                     f"{e('/'.join(m.shift_name(c, s) for s in nxt))}</td></tr>")
-        parts.append(f"<h3>Duties following {e(m.shift_name(c, night))}: {len(rows)}</h3>")
+        parts.append(f"<h3>Shifts following {e(m.shift_name(c, night))}: {len(rows)}</h3>")
         if rows:
-            parts.append("<table cellspacing=0><tr><th>Doctor</th><th>Night</th><th>Following duty</th></tr>"
+            parts.append("<table cellspacing=0><tr><th>Employee</th><th>Night</th><th>Following shift</th></tr>"
                          + "".join(rows) + "</table>")
         self.report_v.setHtml("".join(parts))
 
@@ -1947,7 +1947,7 @@ class MainWindow(QMainWindow):
                             + "".join(f"<br><span class='fail'>{html.escape(w)}</span>" for w in warnings))
         self.tabs.setCurrentIndex(5)
         self.statusBar().showMessage("Imported roster. Use Roster > Lock selected days or Fixed > Lock "
-                                     "doctor to keep parts of it, then re-solve.", 10000)
+                                     "employee to keep parts of it, then re-solve.", 10000)
         return True
 
     def export_pdf(self, path: str | None = None):

@@ -1,6 +1,6 @@
 """Export a solved roster to PDF using Qt's QPdfWriter (no extra dependencies).
 
-Page 1: roster by day in two side-by-side halves (days 1-15 | 16-n). Next page: doctor calendar with per-shift counts, hours and off days.
+Page 1: roster by day in two side-by-side halves (days 1-15 | 16-n). Next page: employee calendar with per-shift counts, hours and off days.
 Requires a QGuiApplication instance (the GUI already has one).
 """
 
@@ -31,7 +31,7 @@ def build_html(cfg: dict, roster: dict) -> str:
     codes = m.shift_codes(cfg)
     weekend = m.weekend_days(cfg)
     year, month = int(cfg["year"]), int(cfg["month"])
-    title = f"Duty Roster - {dt.date(year, month, 1):%B %Y}"
+    title = f"Roster - {dt.date(year, month, 1):%B %Y}"
     st = report.stats(cfg, roster)
     out = [
         "<html><head><style>"
@@ -69,9 +69,9 @@ def build_html(cfg: dict, roster: dict) -> str:
         out.append(f"<tr>{cells(r, min(half, n))}{cells(r + half, n)}</tr>")
     out.append("</table>")
 
-    # --- doctor calendar on its own page
-    out.append(f"<h1 style='page-break-before:always'>{e(title)} - by doctor</h1><br>")
-    out.append("<table width='100%' cellpadding='2' cellspacing='0'><tr><th>Doctor</th>")
+    # --- employee calendar on its own page
+    out.append(f"<h1 style='page-break-before:always'>{e(title)} - by employee</h1><br>")
+    out.append("<table width='100%' cellpadding='2' cellspacing='0'><tr><th>Employee</th>")
     for t in range(1, n + 1):
         wd = m.weekday(cfg, t)
         bg = WEEKEND_BG if wd in weekend else HEAD_BG
@@ -94,7 +94,7 @@ def build_html(cfg: dict, roster: dict) -> str:
 def write_pdf(cfg: dict, roster: dict, path: str | Path) -> Path:
     path = Path(path)
     writer = QPdfWriter(str(path))
-    writer.setTitle(f"Duty Roster {cfg['year']}-{int(cfg['month']):02d}")
+    writer.setTitle(f"Roster {cfg['year']}-{int(cfg['month']):02d}")
     writer.setCreator("Rosterkit")
     writer.setPageLayout(QPageLayout(QPageSize(QPageSize.PageSizeId.A4), QPageLayout.Orientation.Landscape,
                                      QMarginsF(10, 10, 10, 10), QPageLayout.Unit.Millimeter))

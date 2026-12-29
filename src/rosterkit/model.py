@@ -7,7 +7,7 @@ A configuration is a plain JSON-serialisable dict:
   "shifts":   [{"code": "M", "name": "Morning", "hours": 7}, ...],
   "coverage": {"M": [1,1,1,1,1,1,1], ...},      # required count per weekday, Mon..Sun
   "doctors":  [{"name": "Casey", "balanced": true}, ...],
-  "balance":  {"max_spread": 1, "weight": 100},  # hours balance among balanced doctors
+  "balance":  {"max_spread": 1, "weight": 100},  # hours balance among balanced employees
   "weekend":  [4],                               # 1 or 2 weekdays (Mon=0..Sun=6) marked as weekend
   "fixed":    [{"day": 1, "shift": "M", "doctor": "Avery"}, ...],
   "rules":    [{"type": "unavailable", "enabled": true, "note": "", ...}, ...],
@@ -29,9 +29,9 @@ WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturd
 
 # --------------------------------------------------------------------------
 # Rule types. Each field: (key, kind, label, default)
-# kinds: doctors, shifts, weekdays (multi-select; empty = all),
+# kinds: employees, shifts, weekdays (multi-select; empty = all),
 #        days (text like "1-15, 23"; empty = all), int, weekday, mode, absence,
-#        doctor (single doctor), combos (list of {"a": code, "b": code, "weekdays": [...]})
+#        employee (single employee), combos (list of {"a": code, "b": code, "weekdays": [...]})
 # Days and weekdays combine as a filter: a day is selected when it is in
 # `days` (or days is empty) AND its weekday is in `weekdays` (or empty).
 # --------------------------------------------------------------------------
@@ -40,14 +40,14 @@ ABSENCE_KINDS = ("leave", "not_joined")
 RULE_TYPES: dict[str, dict] = {
     "unavailable": {
         "label": "Unavailable / off",
-        "help": "Doctors cannot work the given shifts on the selected days "
+        "help": "Employees cannot work the given shifts on the selected days "
                 "(empty shifts = any shift, empty days+weekdays = every day). "
                 "Soft mode turns it into a preference: each such assignment is penalised. "
-                "Absence type 'Not yet joined / apprenticeship' blocks all duty on those days and "
-                "gives the doctor a soft workload target prorated to their active days (leave keeps "
+                "Absence type 'Not yet joined / onboarding' blocks all shifts on those days and "
+                "gives the employee a soft workload target prorated to their active days (leave keeps "
                 "the normal full-month hard balance).",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("absence", "absence", "Absence type", "leave"),
             ("days", "days", "Days of month", ""),
             ("weekdays", "weekdays", "Weekdays", []),
@@ -58,10 +58,10 @@ RULE_TYPES: dict[str, dict] = {
     },
     "require": {
         "label": "Required assignment",
-        "help": "Each listed doctor must work one of the given shifts on every selected day. "
+        "help": "Each listed employee must work one of the given shifts on every selected day. "
                 "Soft mode makes it a preference: days where the requirement is not met are penalised.",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("days", "days", "Days of month", ""),
             ("weekdays", "weekdays", "Weekdays", []),
             ("shifts", "shifts", "Shifts (any of)", []),
@@ -71,11 +71,11 @@ RULE_TYPES: dict[str, dict] = {
     },
     "prefer": {
         "label": "Prefer assignment (soft)",
-        "help": "Preference, not a requirement: on each selected day the listed doctors should work one "
+        "help": "Preference, not a requirement: on each selected day the listed employees should work one "
                 "of the given shifts. Every selected day they do not is penalised by the weight, so the "
                 "solver meets as many as it can without breaking hard rules.",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("shifts", "shifts", "Preferred shifts (any of)", []),
             ("days", "days", "Days of month", ""),
             ("weekdays", "weekdays", "Preferred weekdays", []),
@@ -84,10 +84,10 @@ RULE_TYPES: dict[str, dict] = {
     },
     "max_per_week": {
         "label": "Max shifts per week",
-        "help": "For each listed doctor: at most N of the given shifts in every week "
+        "help": "For each listed employee: at most N of the given shifts in every week "
                 "(week starts on the chosen weekday; partial weeks at month edges count too).",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("shifts", "shifts", "Shifts", []),
             ("max", "int", "Max per week", 1),
             ("week_start", "weekday", "Week starts on", 5),
@@ -95,10 +95,10 @@ RULE_TYPES: dict[str, dict] = {
     },
     "max_on_days": {
         "label": "Max shifts on selected days",
-        "help": "For each listed doctor: at most N of the given shifts over the selected days "
-                "(e.g. at most 1 Friday Morning per doctor).",
+        "help": "For each listed employee: at most N of the given shifts over the selected days "
+                "(e.g. at most 1 Friday Morning per employee).",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("days", "days", "Days of month", ""),
             ("weekdays", "weekdays", "Weekdays", []),
             ("shifts", "shifts", "Shifts", []),
@@ -107,10 +107,10 @@ RULE_TYPES: dict[str, dict] = {
     },
     "forbid_sequence": {
         "label": "Forbidden sequence (day -> next day)",
-        "help": "A doctor working a 'first' shift must not work a 'then' shift on the next day. "
+        "help": "An employee working a 'first' shift must not work a 'then' shift on the next day. "
                 "Soft mode only penalises it (minimise occurrences).",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("first", "shifts", "First-day shifts", []),
             ("then", "shifts", "Next-day shifts", []),
             ("mode", "mode", "Mode", "hard"),
@@ -119,10 +119,10 @@ RULE_TYPES: dict[str, dict] = {
     },
     "shift_count": {
         "label": "Shift count (shift mix)",
-        "help": "For each listed doctor: total of the given shifts in the month must be "
+        "help": "For each listed employee: total of the given shifts in the month must be "
                 "between min and max (soft mode penalises each unit outside the range).",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("shifts", "shifts", "Shifts", []),
             ("min", "int", "Min", 0),
             ("max", "int", "Max", 31),
@@ -131,35 +131,35 @@ RULE_TYPES: dict[str, dict] = {
         ],
     },
     "pair_same_day": {
-        "label": "Covered doctor (shared days)",
-        "help": "The covering doctor actually does the covered doctor's duties. They may only be on "
-                "duty on the same day in one of the allowed combinations (e.g. covered Morning + "
-                "covering Night; both Outdoor on Saturdays). On the covering doctor's off days the "
-                "covered doctor may work any shift. The soft weight minimises the covering doctor's real "
-                "working days (own duties + covered duties), favouring shared days.",
+        "label": "Covered employee (shared days)",
+        "help": "The covering employee actually does the covered employee's work. They may only both "
+                "work on the same day in one of the allowed combinations (e.g. covered Morning + "
+                "covering Night; both Afternoon on Saturdays). On the covering employee's off days the "
+                "covered employee may work any shift. The soft weight minimises the covering employee's real "
+                "working days (own work + covered work), favouring shared days.",
         "fields": [
-            ("a", "doctor", "Covered doctor", ""),
-            ("b", "doctor", "Covering doctor", ""),
+            ("a", "doctor", "Covered employee", ""),
+            ("b", "doctor", "Covering employee", ""),
             ("combos", "combos", "Allowed same-day combinations", []),
-            ("workday_weight", "int", "Soft weight per real working day of the covering doctor", 10),
+            ("workday_weight", "int", "Soft weight per real working day of the covering employee", 10),
         ],
     },
     "group_hours": {
         "label": "Group workload",
-        "help": "The listed doctors are balanced together, as if they were that many full-month "
-                "balanced doctors: their combined full-month-equivalent hours must lie between N x the "
-                "lowest and N x the highest hours among full-month balanced doctors (e.g. 262-264 h "
-                "for 2 doctors when the others work 131-132 h), widened by the tolerance.",
+        "help": "The listed employees are balanced together, as if they were that many full-month "
+                "balanced employees: their combined full-month-equivalent hours must lie between N x the "
+                "lowest and N x the highest hours among full-month balanced employees (e.g. 262-264 h "
+                "for 2 employees when the others work 131-132 h), widened by the tolerance.",
         "fields": [
-            ("doctors", "doctors", "Doctors in the group", []),
+            ("doctors", "doctors", "Employees in the group", []),
             ("tolerance", "int", "Tolerance (h, on combined hours)", 0),
         ],
     },
     "hours_range": {
         "label": "Total hours range",
-        "help": "For each listed doctor: total hours in the month between min and max.",
+        "help": "For each listed employee: total hours in the month between min and max.",
         "fields": [
-            ("doctors", "doctors", "Doctors", []),
+            ("doctors", "doctors", "Employees", []),
             ("min", "int", "Min hours", 0),
             ("max", "int", "Max hours", 999),
         ],
@@ -241,7 +241,7 @@ def is_not_joined(rule: dict) -> bool:
 
 
 def not_joined_days(cfg: dict) -> dict[str, set[int]]:
-    """Selected days per doctor covered by enabled 'Not yet joined' absence rules."""
+    """Selected days per employee covered by enabled 'Not yet joined' absence rules."""
     out: dict[str, set[int]] = {d: set() for d in doctor_names(cfg)}
     for r in cfg.get("rules", []):
         if not r.get("enabled", True) or not is_not_joined(r):
@@ -253,7 +253,7 @@ def not_joined_days(cfg: dict) -> dict[str, set[int]]:
 
 
 def active_days(cfg: dict) -> dict[str, list[int]]:
-    """Days each doctor is active for workload balancing (excludes not-joined days)."""
+    """Days each employee is active for workload balancing (excludes not-joined days)."""
     nj = not_joined_days(cfg)
     n = num_days(cfg)
     return {d: [t for t in range(1, n + 1) if t not in nj.get(d, set())]
@@ -326,7 +326,7 @@ def describe(cfg: dict, rule: dict) -> str:
     who = _join_doctors(cfg, rule)
     if t == "unavailable":
         if is_not_joined(rule):
-            return f"{who}: not yet joined / apprenticeship - {_days_text(rule)}"
+            return f"{who}: not yet joined / onboarding - {_days_text(rule)}"
         soft = " [soft/avoid]" if rule.get("mode") == "soft" else ""
         if not rule.get("shifts"):
             return f"{who}: off - {_days_text(rule)}{soft}"
@@ -375,7 +375,7 @@ def validate(cfg: dict) -> list[str]:
     n = num_days(cfg)
     names, codes = set(doctor_names(cfg)), set(shift_codes(cfg))
     if len(names) != len(cfg["doctors"]):
-        errs.append("Duplicate doctor names")
+        errs.append("Duplicate employee names")
     if len(codes) != len(cfg["shifts"]):
         errs.append("Duplicate shift codes")
     for i, r in enumerate(cfg["rules"], 1):
@@ -388,21 +388,21 @@ def validate(cfg: dict) -> list[str]:
             errs.append(f"Rule {i}: bad days ({e})")
         for d in r.get("doctors") or []:
             if d not in names:
-                errs.append(f"Rule {i}: unknown doctor {d}")
+                errs.append(f"Rule {i}: unknown employee {d}")
         for key in ("shifts", "first", "then"):
             for s in r.get(key) or []:
                 if s not in codes:
                     errs.append(f"Rule {i}: unknown shift {s}")
         if r["type"] == "pair_same_day":
             if r.get("a") not in names or r.get("b") not in names or r.get("a") == r.get("b"):
-                errs.append(f"Rule {i}: choose two different doctors")
+                errs.append(f"Rule {i}: choose two different employees")
             for c in r.get("combos", []):
                 if c.get("a") not in codes or c.get("b") not in codes:
                     errs.append(f"Rule {i}: unknown shift in combination {c}")
         if r["type"] == "unavailable" and r.get("absence", "leave") not in ABSENCE_KINDS:
             errs.append(f"Rule {i}: unknown absence type {r.get('absence')}")
         if r["type"] == "group_hours" and len(r.get("doctors") or []) < 1:
-            errs.append(f"Rule {i}: group needs at least one doctor")
+            errs.append(f"Rule {i}: group needs at least one employee")
     wk = cfg.get("weekend")
     if wk is not None and not (isinstance(wk, list) and 1 <= len(set(wk)) <= 2
                                and all(isinstance(d, int) and 0 <= d <= 6 for d in wk)):

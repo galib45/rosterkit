@@ -7,6 +7,10 @@ unsure of an exact API or version I say so, and you should check it against the 
 
 Read `docs/DEVELOPERS.md` first (20 minutes). It explains the Python app this guide is porting.
 
+The Python app is itself an AI-written feasibility prototype (see the README). Treat it as the reference for
+*behaviour*, verified by its tests and the oracle in section 3, not as a polished design to copy line by line.
+The internal config key `doctors` means employees; it keeps its historical name so old project files load.
+
 ---
 
 ## 1. What you are building, and whether to build it
@@ -30,7 +34,7 @@ no Python runtime or Qt to ship, fast startup.
   budget time to read its source.
 - CUI has **no screen reader support** and only partial IME/complex-script support (see its README,
   "Limitations"). If anyone who uses this app needs accessibility, stop here and consider Qt (C++)
-  or Dear ImGui plus a different plan. Bangla text matters if rosters will contain Bangla names; test
+  or Dear ImGui plus a different plan. Non-Latin text (for example Bangla, Arabic or CJK) matters if rosters will contain such names; test
   that in week one (section 10.6).
 - You rebuild things Qt gave you free: PDF writing, file dialogs (CUI has some), undo/redo plumbing,
   rich-text table cells.
@@ -69,7 +73,7 @@ Three rules keep the port sane:
    report and PDF export only ever see that. Do the same: one Zig struct for one month, built from the
    project file on load. See `project.py` (`to_cfg` / `store_cfg`).
 2. **The C wrapper is dumb.** It knows about variables, linear constraints and a solve call. It knows
-   nothing about doctors, rosters or rules. All roster knowledge stays in Zig.
+   nothing about employees, rosters or rules. All roster knowledge stays in Zig.
 3. **Port in this order, and prove each step against the Python app** (section 12). UI comes last.
 
 ---
@@ -87,8 +91,8 @@ against for the next two months.
    - `model.describe(cfg, rule)` for every rule (these strings are shown in the UI),
    - `model.parse_days` / `format_days` / `select_days` outputs for tricky inputs.
 3. Make configs on purpose: the demo template; a config with each rule type alone; a
-   deliberately infeasible one (to test conflict diagnosis); one with a `not_joined` doctor; one in a
-   28-day February; one with a covered-doctor pair (`pair_same_day`).
+   deliberately infeasible one (to test conflict diagnosis); one with a `not_joined` employee; one in a
+   28-day February; one with a covered-employee pair (`pair_same_day`).
 
 CP-SAT is not deterministic across versions or worker counts, so do **not** compare rosters
 cell-for-cell. Compare: status, objective value (exactly, when the status is OPTIMAL), and "does the
@@ -361,9 +365,9 @@ Keep the JSON field names exactly as in `RULE_TYPES` (`doctors`, `days`, `weekda
 `"type"` string and dispatches. Unknown rule types: keep the raw JSON and show it as a disabled, read-only
 rule rather than dropping it, so you never lose a user's data.
 
-A doctor/shift selector appears in many rules ("empty list means everyone / any shift"). Store the
-lists as given and resolve "empty means all" in one helper (`ruleDoctors`, `ruleShifts`), as
-`model.rule_doctors` and `rule_shifts` do. Getting this wrong silently changes constraints.
+An employee/shift selector appears in many rules ("empty list means everyone / any shift"). Store the
+lists as given and resolve "empty means all" in one helper (`ruleEmployees`, `ruleShifts`), as
+`model.rule_employees` and `rule_shifts` do. Getting this wrong silently changes constraints.
 
 ### 6.2 Project file and ids
 
@@ -406,8 +410,8 @@ depend on earlier ones. The structure is simple even though the file is long.
 
 ### 7.1 Variables
 
-One boolean `x[doctor][day][shift]` for every doctor, day and shift code. Index them in a flat array:
-`idx = (doctor * ndays + (day-1)) * nshifts + shift`. Per doctor per day: at most one shift
+One boolean `x[employee][day][shift]` for every employee, day and shift code. Index them in a flat array:
+`idx = (employee * ndays + (day-1)) * nshifts + shift`. Per employee per day: at most one shift
 (`AddAtMostOne`), always on.
 
 ### 7.2 Hard constraints are *grouped*
@@ -424,16 +428,16 @@ hard rule. Soft rules and `prefer` create no group.
 
 | Rule | Hard version | Soft version |
 |---|---|---|
-| `unavailable` | `x == 0` for each selected doctor/day/shift (all shifts if `not_joined`; `not_joined` is always hard) | penalty `weight * x` |
-| `require` | for each doctor and selected day: sum of the listed shifts `== 1` | penalty `weight * (1 - sum)` |
+| `unavailable` | `x == 0` for each selected employee/day/shift (all shifts if `not_joined`; `not_joined` is always hard) | penalty `weight * x` |
+| `require` | for each employee and selected day: sum of the listed shifts `== 1` | penalty `weight * (1 - sum)` |
 | `prefer` | (always soft) | penalty `weight * (1 - sum)` per selected day |
-| `max_per_week` | per doctor, per week (week start day configurable): sum of listed shifts `<= max` | none |
-| `max_on_days` | per doctor: sum of listed shifts over all selected days `<= max` | none |
+| `max_per_week` | per employee, per week (week start day configurable): sum of listed shifts `<= max` | none |
+| `max_on_days` | per employee: sum of listed shifts over all selected days `<= max` | none |
 | `forbid_sequence` | `first`-shift on day t plus `then`-shift on t+1 `<= 1`, for t in 1..n-1 | bool `v >= a + b - 1`, penalty `weight * v` |
 | `shift_count` | `min <= count <= max` | `under`/`over` int vars, penalty `weight * (under + over)` |
 | `hours_range` | `min <= hours <= max` | none |
 | `pair_same_day` | for every pair of shifts not in the allowed combos (for that weekday): `x[a,t,sa] + x[b,t,sb] <= 1`; plus a soft "busy" boolean per day with weight | (soft part only) |
-| `group_hours` | combined full-month-equivalent hours within `n * lo ..n * hi` of the balanced doctors | none |
+| `group_hours` | combined full-month-equivalent hours within `n * lo ..n * hi` of the balanced employees | none |
 
 "Selected days" always means `select_days`: a day is selected if it is in the `days` list (or the list
 is empty) **and** its weekday is in `weekdays` (or that list is empty).
@@ -442,19 +446,19 @@ is empty) **and** its weekday is in `weekdays` (or that list is empty).
 
 This is the most intricate piece, so port it line by line and test it separately.
 
-- Doctors flagged `balanced` split into **full-month** (active every day) and **part-month** (some days
-  blocked by `not_joined` rules) groups. Doctors with zero active days are dropped.
-- Every balanced doctor gets `h = total hours worked` and a **normalised** `n = h * factor`, where
+- Employees flagged `balanced` split into **full-month** (active every day) and **part-month** (some days
+  blocked by `not_joined` rules) groups. Employees with zero active days are dropped.
+- Every balanced employee gets `h = total hours worked` and a **normalised** `n = h * factor`, where
   `factor = L / active_days` and `L` is the least common multiple of the month length and all relevant
-  active-day counts. This turns "hours per active day" into integers so CP-SAT can compare doctors who
+  active-day counts. This turns "hours per active day" into integers so CP-SAT can compare employees who
   worked different numbers of days. Use `i64` and check for overflow; the Python app has arbitrary
   precision integers and Zig does not.
-- Among **full-month** doctors (needs at least two): `hi = max(n)`, `lo = min(n)`, `spread = hi - lo`.
+- Among **full-month** employees (needs at least two): `hi = max(n)`, `lo = min(n)`, `spread = hi - lo`.
   If a spread cap exists, add the hard constraint `spread <= cap * f0` as its own group. If the balance
   weight is nonzero, add `weight * spread` to the objective.
-- If there is *no* full-month doctor but at least two part-month ones, balance them only softly.
-- If both groups exist, each part-month doctor gets `dev = |k * n - sum(n of full)|` (k = number of full
-  doctors), penalised by the weight. That is the soft "prorated target".
+- If there is *no* full-month employee but at least two part-month ones, balance them only softly.
+- If both groups exist, each part-month employee gets `dev = |k * n - sum(n of full)|` (k = number of full
+  employees), penalised by the weight. That is the soft "prorated target".
 - All other soft penalties are multiplied by the same scale factor `obj_scale` so trade-offs stay the
   same, and the reported objective is divided by `obj_scale` at the end.
 
@@ -468,7 +472,7 @@ The flow in `Solver.solve`:
 1. `validate(cfg)`; if there are errors, return `INVALID` with the messages. Do not call the solver.
 2. Build the model.
 3. **Warm start:** if a roster already exists (previous solve or an import) and you are not diagnosing,
-   add a hint for every `x` (true if that doctor is on that shift that day).
+   add a hint for every `x` (true if that employee is on that shift that day).
 4. **Normal solve:** fix every group literal to true (`g == 1`), run with the configured workers (the
    app's default is 8) and time limit (default 30 s), `linearization_level = 2`.
 5. **Diagnose:** do not fix the group literals; pass them as **assumptions** and use **one worker**.
@@ -509,15 +513,15 @@ must be one or two different integers in 0..6.
 
 ### 8.3 Fixed assignments, "lock" and the roster
 
-Pinned cells (`fixed`) become hard groups. "Lock doctor from roster" and "lock selected days" are UI
+Pinned cells (`fixed`) become hard groups. "Lock employee from roster" and "lock selected days" are UI
 conveniences that turn the *current roster* into `fixed` entries. Port the UI actions later; the solver
 only sees `fixed`.
 
 ### 8.4 Importer
 
 `importer.py` converts the roster app's `data.json` into a roster for the active month: strip a leading
-`Dr.`/`Dr` from names, map shift names (exact match, then "Emergency Morning" to "Morning", then by
-hours), skip unknown doctors/shifts and report warnings. Port with the user's real sample file as a
+`Dr.`/`Dr` from names, map shift names (exact match, then "Early Morning" to "Morning", then by
+hours), skip unknown employees/shifts and report warnings. Port with the user's real sample file as a
 fixture.
 
 ---
@@ -579,13 +583,13 @@ These names come from the CUI header; confirm exact signatures there.
 | `QMainWindow`, `QTabWidget` | `cui_app_create`, `cui_tabs` (`cui_tabs_ex` with an `int *index`) |
 | menu bar | `cui_menu_bar_begin`, `cui_menu_bar_menu_*`, `cui_menu_item_ex` |
 | toolbar | a `cui_row` of buttons |
-| `QTableWidget` (rules, doctors, shifts, fixed) | `cui_table_begin_ex` with `cui_table_column`s, `cui_table_row(selected)`, `cui_table_cell_text` |
+| `QTableWidget` (rules, employees, shifts, fixed) | `cui_table_begin_ex` with `cui_table_column`s, `cui_table_row(selected)`, `cui_table_cell_text` |
 | `QDialog` (rule dialog etc.) | `cui_dialog_begin(ui, title, &open, ...)` / `cui_dialog_end`, with `cui_dialog_footer_begin` for OK/Cancel |
 | `QLineEdit` | `cui_input_ex` |
 | `QComboBox` | `cui_select_ex` |
 | `QCheckBox` | `cui_checkbox_ex` |
 | `QSpinBox` | `cui_number_ex` |
-| doctor check list | `cui_multi_select_ex` (takes `bool *selected`) |
+| employee check list | `cui_multi_select_ex` (takes `bool *selected`) |
 | toast / status bar messages | `cui_toast_ex`, status-bar components |
 | `QFileDialog` | `cui_file_picker` or `cui_app_file_dialog` (see `cui_app.h`) |
 | `QMessageBox` yes/no | a small `cui_dialog` you write once and reuse |
@@ -620,10 +624,10 @@ every frame.
 ### 10.5 Things CUI does not give you
 
 - **PDF.** See section 11.
-- **Rich-text table cells** (the Python app colours and dims doctor names with `RichTextDelegate`). Use
+- **Rich-text table cells** (the Python app colours and dims employee names with `RichTextDelegate`). Use
   CUI's own per-cell drawing components; check the table docs and gallery examples.
 - **Weekend tint that works in dark themes.** The Roster tab tints weekend rows (and the empty weekend cells
-  of the doctor calendar). A fixed pastel with the theme's light text is unreadable in a dark theme, so the
+  of the employee calendar). A fixed pastel with the theme's light text is unreadable in a dark theme, so the
   Python app picks a light or a dark tint from the palette. Do the same: choose the tint from the theme's
   background lightness and keep the normal text colour.
 - **Screen reader support.** None. Decide up front whether that is acceptable.
@@ -632,7 +636,7 @@ every frame.
 
 ### 10.6 Test Bangla text on day one
 
-If doctor names or notes will ever be Bangla (or other complex scripts), build a ten-line CUI program
+If employee names or notes will ever be Bangla (or other complex scripts), build a ten-line CUI program
 that shows a text field and a label, load a font with Bangla coverage, and type conjuncts. CUI's README
 says complex-script shaping is partial and experimental, and CJK only works once you add a fallback
 font. Finding out in week one is cheap; finding out after the UI is built is not. If it fails, your
@@ -651,7 +655,7 @@ options are another UI toolkit or restricting names to Latin.
 ## 11. PDF and CSV export
 
 CSV is trivial. For PDF, the Python app renders an A4 landscape document: page 1 roster by day (a table),
-page 2 a doctor calendar with counts, hours and off days. The configured weekend days are tinted on both
+page 2 an employee calendar with counts, hours and off days. The configured weekend days are tinted on both
 pages (the date row on page 1, the day header on page 2); nothing else is tinted.
 
 Options:
@@ -699,8 +703,8 @@ the Python report. Both directions must agree with each fixture's expected pass/
 **M5: UI skeleton.** Welcome page, open/save project, tabs showing read-only tables. Then editing.
 
 **M6: full parity checklist.** Walk the README's feature list item by item: rules add/edit/duplicate/
-delete/reorder/enable, doctors rename/delete (check that other months follow), shifts and coverage,
-fixed assignments, import, solve/diagnose/stop, roster by-day and by-doctor views, highlight doctors,
+delete/reorder/enable, employees rename/delete (check that other months follow), shifts and coverage,
+fixed assignments, import, solve/diagnose/stop, roster by-day and by-employee views, highlight employees,
 PDF/CSV, recents, new month, unsaved-changes prompts, undo/redo.
 
 A tip: keep the Python app around as a development tool even after the port ships. It is the quickest
@@ -738,10 +742,10 @@ Print this and tick it off.
 - [ ] Group literals fixed true for normal solves, assumptions only in diagnose mode (single worker).
 - [ ] All integer maths in `i64` (or `i128` in the report) with overflow checks around the LCM scaling.
 - [ ] Rules/solves/report agree on what "selected days" means (one shared function).
-- [ ] "Empty doctor list = everyone" and "empty shift list = any shift" handled in one place.
+- [ ] "Empty employee list = everyone" and "empty shift list = any shift" handled in one place.
 - [ ] Solver thread works on a copy; the UI never reads solver state without a lock.
 - [ ] UI wakes up when a solve finishes.
-- [ ] Doctor/shift renames and deletes update **all months** of a project, not just the active one.
+- [ ] Employee/shift renames and deletes update **all months** of a project, not just the active one.
 - [ ] Unknown JSON fields survive a load/save cycle.
 - [ ] Opening an old file never overwrites it; conversion needs a new file name on save.
 - [ ] Bangla (or other) text tested in CUI before the UI is built.

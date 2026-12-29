@@ -38,7 +38,7 @@ def test_halves_touch_without_gap(sample_cfg):
 
 def test_page_two_unchanged(sample_cfg):
     html_text = pdf_export.build_html(sample_cfg, {})
-    assert "by doctor" in html_text and html_text.count("page-break-before:always") == 1
+    assert "by employee" in html_text and html_text.count("page-break-before:always") == 1
 
 
 def _tinted_days(cfg):
@@ -65,8 +65,8 @@ def test_pdf_marks_configured_weekend_days(sample_cfg, weekend):
     sample_cfg["weekend"] = weekend
     tinted, by_day, html_text, m = _tinted_days(sample_cfg)
     assert tinted == {d for d in by_day if m.weekday(sample_cfg, d) in weekend}
-    # by-doctor page: the header of each weekend day is tinted too
-    page2 = html_text.split("by doctor")[1]
+    # by-employee page: the header of each weekend day is tinted too
+    page2 = html_text.split("by employee")[1]
     n_header = len(re.findall(rf"<th style='background:{pdf_export.WEEKEND_BG}'>", page2))
     assert n_header == len(tinted) > 0
 

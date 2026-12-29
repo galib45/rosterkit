@@ -3,7 +3,7 @@
 ## Intent
 The app currently launches pre-loaded with the demo template (`MainWindow.__init__` sets
 `self.cfg = default_config()`). It should launch blank, with a welcome screen offering recent projects.
-Work is organised as *projects*: one organization with shared positions/doctors/shifts/rules and many
+Work is organised as *projects*: one organization with shared positions/employees/shifts/rules and many
 monthly rosters. Separately, the rule dialog's "Days of month" text box becomes a visual multi-select
 day picker.
 
@@ -13,7 +13,7 @@ day picker.
 - Versioned project file `.rsproj.json` based on the roster app's `data.json` layout
   (organization: positions, employees, shifts, rosters with assignments) plus our extras: `rules`,
   `coverage`, `balance`, `solver`, per-roster `fixed`.
-- Multiple months per project; a roster picker in the main window. Doctors, shifts and rules are shared.
+- Multiple months per project; a roster picker in the main window. Employees, shifts and rules are shared.
 - Recents stored in `QSettings`; missing files pruned; unsaved-changes check before switching.
 - Old single-month `.json` configs open and are converted (migration on load).
 - Day picker: calendar of the rule's month; click toggles single days, drag or shift-click selects a range;
@@ -27,7 +27,7 @@ day picker.
 - Rule simplification and splitting `gui.py` are out of scope (noted as follow-ups).
 
 ## Anti-goals
-- Never auto-load any roster, doctor or rule at startup.
+- Never auto-load any roster, employee or rule at startup.
 - Never lose data opening an old config.
 
 ## Constraints
@@ -45,7 +45,7 @@ day picker.
 ## Decisions
 - Format: `{"format": "rsproj", "version": 1, "organizations": [ one org ]}`; org gains `rules`,
   `coverage`, `balance`, `solver`; each roster gains `year/month` derived from `start`, and `fixed`.
-- Doctor identity: employee `id` (UUID) in the file; `cfg` keeps names (as now), mapped at the boundary.
+- Employee identity: employee `id` (UUID) in the file; `cfg` keeps names (as now), mapped at the boundary.
 - Day picker widget is reusable (`DayPicker`), used for the rule dialog's `days` field and the day dialog
   at `gui.py:436` if suitable.
 

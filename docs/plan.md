@@ -40,7 +40,7 @@ losing work.
 | One JSON file per project, about 36 KB for a one-month project. | Whole-file snapshots are cheap to upload and store. No need for streaming deltas. |
 | Employees, shifts, rosters (months) and assignments already have UUIDs. | Those collections can be merged by id. |
 | **Rules, `fixed` pins and `coverage` have no ids.** Rules are an ordered list of dicts, `coverage` is keyed by shift code. | Rules cannot be merged safely yet. Adding an id to every rule is the first task (A.8, phase 0). |
-| Rules and pins refer to doctors by **name** and shifts by **code**. | A rename on one device and a new rule on another can leave a dangling name after a merge. Needs a post-merge repair step (A.5). |
+| Rules and pins refer to employees by **name** and shifts by **code**. | A rename on one device and a new rule on another can leave a dangling name after a merge. Needs a post-merge repair step (A.5). |
 | The roster (assignments) is mostly **derived**: the solver rewrites a whole month at once. | Merging two rosters cell by cell is rarely meaningful. Treat a month's roster as one value, unless pins make parts of it intentional. |
 | `project.save` writes with a plain `write_text` (not atomic). | A crash or a sync client reading mid-write can see a half file. Fix first (phase 0). |
 | Project files keep unknown fields (`store_cfg` updates dicts in place). | Sync metadata can live next to the file, and old files keep loading. |
@@ -126,15 +126,15 @@ open decisions in A.10.
 |---|---|
 | Scalars (`balance`, `weekend`, `solver`, project name, month year/month) | Field-level three-way: if only one side changed it, take that; if both changed it to the same value, fine; if both changed it differently, **conflict**. |
 | Coverage cells (shift x weekday) | Per cell, same as scalars. |
-| Doctors, shifts (keyed by id) | Added on one side: kept. Removed on one side and untouched on the other: removed. Removed on one side and edited on the other: **conflict** (default: keep the edit). Edited on both: merge by field, conflict only on the same field. |
-| Rules (keyed by the new rule id) | Same as doctors. Order is a separate list of ids: start from the order on our side and append rules that only they added. |
-| Fixed pins (keyed by day + shift + doctor) | Union of additions; a pin removed on one side and untouched on the other is removed. |
+| Employees, shifts (keyed by id) | Added on one side: kept. Removed on one side and untouched on the other: removed. Removed on one side and edited on the other: **conflict** (default: keep the edit). Edited on both: merge by field, conflict only on the same field. |
+| Rules (keyed by the new rule id) | Same as employees. Order is a separate list of ids: start from the order on our side and append rules that only they added. |
+| Fixed pins (keyed by day + shift + employee) | Union of additions; a pin removed on one side and untouched on the other is removed. |
 | Months (rosters, keyed by roster id) | Merged by id. Two *new* months for the same year/month (created on two devices) are a **conflict**, resolved by keeping one (the project already forbids two rosters for one month). |
 | A month's roster (assignments) | Treated as **one value**: take the side that changed; if both changed, **conflict** with the choices "keep mine", "keep theirs" or "re-solve". Optional later: per-day merge. |
 
 **After every merge (always, even with no conflicts):**
 
-1. Repair references. If a doctor or shift was renamed on one side, rewrite references on the other
+1. Repair references. If an employee or shift was renamed on one side, rewrite references on the other
    (rules and pins use names and codes today; this is the reason to consider id references in the long term).
 2. Run `model.validate()`. Report errors to the user instead of saving a broken project.
 3. If the roster changed or the rules changed, mark the roster **stale** and show the Report tab warning
@@ -173,7 +173,7 @@ The files contain personal data (staff names, leave days). Treat them as sensiti
 
 | Phase | Work | Rough effort |
 |---|---|---|
-| **0. Prepare the data** | Add stable ids to rules (and to doctors/shifts/pins where missing) with a migration that is idempotent for old files; atomic save (write to a temp file, then rename); canonical JSON key order so snapshots diff cleanly; no format version bump, old files keep loading. Tests for migration and round trips. | 2-3 days |
+| **0. Prepare the data** | Add stable ids to rules (and to employees/shifts/pins where missing) with a migration that is idempotent for old files; atomic save (write to a temp file, then rename); canonical JSON key order so snapshots diff cleanly; no format version bump, old files keep loading. Tests for migration and round trips. | 2-3 days |
 | **1. Merge engine** | `merge3(base, ours, theirs)` as a pure module with the rules in A.5, the post-merge repair and a conflict data model. Property-style tests: disjoint edits commute, merging with itself is a no-op, no edit is lost, conflicts are reported not hidden. | 4-5 days |
 | **2. Sync core + local-folder backend** | `SyncBackend` protocol, sidecar state, pull/merge/push loop with retries, a fake backend for tests (including simulated races), and the local-folder backend (also detects "conflicted copy" files). | 4-6 days |
 | **3. Reference server** | Small HTTP API (accounts, projects, revision check, history, sharing roles) and an `HttpBackend` client. Run its test suite against the same contract tests as the fake backend. | 4-6 days |
@@ -266,7 +266,7 @@ Only merge rules where:
 5. Leave disabled rules alone. Don't merge hard with soft or different weights — that changes the objective. Also dedupe exact duplicates (same fields and same day set).
 6. Run `validate()` before and after.
 
-A separate optional transform could combine rules with **identical days but different doctors** (e.g. two doctors both off on days 1, 10, 15). That is semantically sound too, but it reduces per-rule control, so it should stay off by default.
+A separate optional transform could combine rules with **identical days but different employees** (e.g. two employees both off on days 1, 10, 15). That is semantically sound too, but it reduces per-rule control, so it should stay off by default.
 
 ### B.3 UX and side effects
 

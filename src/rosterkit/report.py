@@ -10,7 +10,7 @@ OK, FAIL = "PASS", "FAIL"
 
 
 def _assign(cfg, roster):
-    """-> {(doctor, day): [shift codes]}"""
+    """-> {(employee, day): [shift codes]}"""
     a: dict = {}
     for t in range(1, m.num_days(cfg) + 1):
         for s, docs in roster.get(str(t), {}).items():
@@ -59,7 +59,7 @@ def check(cfg, roster):
     res.append((FAIL if bad else OK, "Daily coverage", "; ".join(bad)))
 
     bad = [f"{d} day {t}: {'+'.join(s)}" for (d, t), s in a.items() if len(s) > 1]
-    res.append((FAIL if bad else OK, "No doctor assigned twice on the same day", "; ".join(bad)))
+    res.append((FAIL if bad else OK, "No employee assigned twice on the same day", "; ".join(bad)))
 
     bad = [f"{f['doctor']} {f['shift']} day {f['day']}" for f in cfg.get("fixed", [])
            if f["doctor"] not in roster.get(str(f["day"]), {}).get(f["shift"], [])]
@@ -232,18 +232,18 @@ def text_report(cfg, roster) -> str:
         lines.append(f"  [{status:4}] {label}" + (f"\n           {det}" if det else ""))
     lines.append("")
     lines.append("WORKLOAD")
-    lines.append(f"  {'Doctor':<12}" + "".join(f"{c:>5}" for c in codes) + f"{'Hours':>8}{'Off':>6}  Balanced")
+    lines.append(f"  {'Employee':<12}" + "".join(f"{c:>5}" for c in codes) + f"{'Hours':>8}{'Off':>6}  Balanced")
     for d in cfg["doctors"]:
         s = st[d["name"]]
         lines.append(f"  {d['name']:<12}" + "".join(f"{s['counts'][c]:>5}" for c in codes)
                      + f"{s['hours']:>8}{s['off']:>6}  {'yes' if d.get('balanced') else 'no'}")
     lines.append("")
-    # duties following a Night-like shift (longest-hours shift)
+    # shifts following a Night-like shift (longest-hours shift)
     night = max(cfg["shifts"], key=lambda s: s["hours"])["code"]
     a = _assign(cfg, roster)
     rows = [f"  {d:<12} {night} day {t:>2} -> day {t + 1:>2} {'/'.join(a[(d, t + 1)])}"
             for d in m.doctor_names(cfg) for t in range(1, n)
             if night in a.get((d, t), []) and a.get((d, t + 1))]
-    lines.append(f"DUTIES FOLLOWING {m.shift_name(cfg, night).upper()}: {len(rows)}")
+    lines.append(f"SHIFTS FOLLOWING {m.shift_name(cfg, night).upper()}: {len(rows)}")
     lines += rows
     return "\n".join(lines)

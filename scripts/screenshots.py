@@ -27,10 +27,10 @@ w.new_default_cfg(); pump()
 res = Solver().solve(copy.deepcopy(w.cfg) | {"solver": {"time_limit": 60, "workers": 8}})
 print(res.status)
 w._solved(False, res); pump()
-names = [("02-rules.png", 0), ("03-doctors.png", 1), ("04-shifts-coverage.png", 2), ("05-fixed-assignments.png", 3)]
+names = [("02-rules.png", 0), ("03-employees.png", 1), ("04-shifts-coverage.png", 2), ("05-fixed-assignments.png", 3)]
 for fn, i in names:
     w.tabs.setCurrentIndex(i); shot(w, fn)
-# roster with two highlighted doctors
+# roster with two highlighted employees
 w.tabs.setCurrentIndex(4)
 for cb, n in zip(w.hl_cbs, ("Emery", "Casey")):
     cb.setCurrentIndex(cb.findData(n))
@@ -41,7 +41,7 @@ w.tabs.setCurrentIndex(5); shot(w, "07-report.png")
 rules = w.cfg["rules"]
 def rule_idx(t, sub): return next(r for r in rules if r["type"] == t and sub in r["note"])
 for fn, r in (("08-rule-dialog.png", rule_idx("unavailable", "Emery off Jan 2")),
-              ("09-rule-dialog-covered-doctor.png", rule_idx("pair_same_day", "Blake"))):
+              ("09-rule-dialog-covered-employee.png", rule_idx("pair_same_day", "Blake"))):
     d = RuleDialog(w, w.cfg, copy.deepcopy(r)); d.show(); shot(d, fn); d.close()
 d = DayDialog(w, w.cfg, 5); d.show(); shot(d, "10-pin-day-dialog.png"); d.close()
 # PDF pages
