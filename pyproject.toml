@@ -1,7 +1,7 @@
 [project]
 name = "rosterkit"
 version = "0.1.0"
-description = "Duty roster editor and CP-SAT solver (GUI)"
+description = "Employee shift roster editor and CP-SAT solver (GUI)"
 readme = "README.md"
 authors = [
     { name = "Asadul Al Galib", email = "asadulgalibvat69@gmail.com" }

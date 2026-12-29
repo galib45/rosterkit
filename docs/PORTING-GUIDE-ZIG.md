@@ -520,7 +520,7 @@ only sees `fixed`.
 ### 8.4 Importer
 
 `importer.py` converts the roster app's `data.json` into a roster for the active month: strip a leading
-`Dr.`/`Dr` from names, map shift names (exact match, then "Early Morning" to "Morning", then by
+title (`Dr`, `Mr`, `Mrs`, `Ms`, `Mx`, `Prof`, with or without a dot) from names, map shift names (exact match, then "Early Morning" to "Morning", then by
 hours), skip unknown employees/shifts and report warnings. Port with the user's real sample file as a
 fixture.
 
