@@ -30,18 +30,19 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
 
 | File | Lines | Responsibility |
 |---|---:|---|
-| `model.py` | 413 | Config schema, `RULE_TYPES` metadata, day/weekday parsing, active/not-joined days, rule descriptions, validation, load/save |
+| `model.py` | 428 | Config schema, `RULE_TYPES` metadata, day/weekday parsing, `weekend_days`, active/not-joined days, rule descriptions, validation, load/save |
 | `solver.py` | 430 | `_Builder` (CP-SAT variables/constraints, full-month hard balance + part-month soft target), `Solver` (run, warm start, multi-worker solve, stop, live progress, infeasibility core) |
 | `report.py` | 249 | Independent pass/fail checks (full-month balance plus part-month soft target), workload stats, text report. Never imports the solver |
-| `defaults.py` | 141 | demo template (`default_config`) and empty starter config (`blank_config`); `_r()` helper builds rules |
+| `defaults.py` | 142 | demo template (`default_config`) and empty starter config (`blank_config`); `_r()` helper builds rules |
 | `importer.py` | 77 | Converts roster-app `data.json` into a roster dict |
-| `pdf_export.py` | 104 | Qt `QPdfWriter` + HTML: page 1 by day, page 2 by doctor |
-| `gui.py` | 1969 | PySide6 `MainWindow` (welcome page, projects, month switching), tabs, dialogs, background solving, undo/redo, roster changes view, progress status, highlighting |
-| `project.py` | 281 | Project file (`.rsproj.json`) load/save, legacy/`data.json` conversion, `to_cfg`/`store_cfg`, `add_roster`, cross-month `rename_doctor`/`rename_shift`, `month_taken` |
+| `pdf_export.py` | 113 | Qt `QPdfWriter` + HTML: page 1 by day, page 2 by doctor; weekend days tinted |
+| `gui.py` | 2019 | PySide6 `MainWindow` (welcome page, projects, month switching), tabs, dialogs, background solving, undo/redo, roster changes view, progress status, highlighting |
+| `project.py` | 286 | Project file (`.rsproj.json`) load/save, legacy/`data.json` conversion, `to_cfg`/`store_cfg`, `add_roster`, cross-month `rename_doctor`/`rename_shift`, `month_taken` |
 | `daypicker.py` | 157 | `DayPicker` widget: list of chosen days/ranges with "Add date" / "Add date range" dialogs; reads/writes the `days` text |
 | `welcome.py` | 64 | `WelcomePage`: recent projects and New/Open/Import/Template buttons |
 | `recents.py` | 18 | `push`/`prune` helpers for the recent-projects list (stored in `QSettings`) |
 | `__init__.py` / `__main__.py` | 8 / 3 | `rosterkit [project.rsproj.json]` entry point |
+| `scripts/screenshots.py` | 55 | Renders the demo template offscreen, solves it and writes `docs/screenshots/*.png` (needs `pdftoppm`); re-run after UI or template changes |
 | `tests/` | | pytest suite (`uv run --group dev pytest`; `RS_SKIP_SLOW=1` skips the solver test) |
 
 ### 1.3 Config layout
@@ -142,7 +143,7 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 3. Add validation in `validate()` if the type has special constraints.
 4. Add `_r_<type>(self, r, label)` in `solver.py`. Use `m.rule_doctors`, `m.rule_shifts`, `m.select_days`; hard constraints go through `self.group(label)` + `OnlyEnforceIf(g)`; soft ones append to `self.penalties`.
 5. Add a check branch in `report.check()`.
-6. Add a demo rule only if the template should showcase it; run `uvx -q pyflakes src` and a real solve.
+6. Add a demo rule only if the template should showcase it; run `uvx -q pyflakes src` and a real solve. If the template or a dialog changed, regenerate the README screenshots with `uv run python scripts/screenshots.py`.
 
 If the rule needs a **new field kind** (not one of the existing eleven, e.g. `absence`), add widget creation in `RuleDialog._build()` and extraction in `RuleDialog.collect()`.
 

@@ -376,6 +376,9 @@ Follow `project.py` closely (it is 280 lines and tested). Points where Zig diffe
   model, and write them back. The Python code preserves them by updating dicts in place; in Zig you must
   do it on purpose.
 - Duplicate assignment records in roster-app files are merged on read.
+- `weekend` is an organisation-level extension key: a list of one or two weekday numbers (Mon=0 .. Sun=6),
+  stored next to `balance`. Files without it mean Friday only (`[4]`); the demo template uses Saturday +
+  Sunday (`[5, 6]`). Read it through one helper (`weekend_days`) so the default lives in one place.
 
 ### 6.3 Memory strategy
 
@@ -496,7 +499,8 @@ section 3).
 ### 8.2 `validate()`
 
 Returns a list of human-readable errors. Port it as a function returning a list of owned strings. The UI
-shows them; the solver refuses to run if the list is non-empty.
+shows them; the solver refuses to run if the list is non-empty. One of the checks: `weekend`, when present,
+must be one or two different integers in 0..6.
 
 ### 8.3 Fixed assignments, "lock" and the roster
 
@@ -613,6 +617,10 @@ every frame.
 - **PDF.** See section 11.
 - **Rich-text table cells** (the Python app colours and dims doctor names with `RichTextDelegate`). Use
   CUI's own per-cell drawing components; check the table docs and gallery examples.
+- **Weekend tint that works in dark themes.** The Roster tab tints weekend rows (and the empty weekend cells
+  of the doctor calendar). A fixed pastel with the theme's light text is unreadable in a dark theme, so the
+  Python app picks a light or a dark tint from the palette. Do the same: choose the tint from the theme's
+  background lightness and keep the normal text colour.
 - **Screen reader support.** None. Decide up front whether that is acceptable.
 - **Inline IME composition.** The text being composed appears in the system's candidate window, not
   inline in the field (per its README).
@@ -638,7 +646,8 @@ options are another UI toolkit or restricting names to Latin.
 ## 11. PDF and CSV export
 
 CSV is trivial. For PDF, the Python app renders an A4 landscape document: page 1 roster by day (a table),
-page 2 a doctor calendar with counts, hours and off days.
+page 2 a doctor calendar with counts, hours and off days. The configured weekend days are tinted on both
+pages (the date row on page 1, the day header on page 2); nothing else is tinted.
 
 Options:
 
