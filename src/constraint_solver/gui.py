@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from . import model as m
 from . import importer, pdf_export, report
+from .daypicker import DayPicker
 from .defaults import blank_config, default_config
 from .solver import Solver
 
@@ -346,10 +347,15 @@ class RuleDialog(FormDialog):
                 self.fields_form.addRow(label, ed)
                 self.widgets[key] = (kind, ed)
             elif kind == "days":
-                le = QLineEdit(str(val))
-                le.setPlaceholderText(f"e.g. 1-15, 23   (1..{m.num_days(self.cfg)}, empty = all days)")
-                self.fields_form.addRow(label, le)
-                self.widgets[key] = (kind, le)
+                dp = DayPicker(int(self.cfg["year"]), int(self.cfg["month"]), str(val))
+                box = QWidget()
+                bl = QVBoxLayout(box)
+                bl.setContentsMargins(0, 0, 0, 0)
+                bl.addWidget(dp)
+                bl.addWidget(hint("Click days; Shift+click or drag for a range. "
+                                  "Nothing selected = every day."))
+                self.fields_form.addRow(label, box)
+                self.widgets[key] = (kind, dp)
             elif kind == "int":
                 sb = QSpinBox()
                 sb.setRange(0, 9999)
@@ -399,8 +405,7 @@ class RuleDialog(FormDialog):
             elif kind == "combos":
                 r[key] = w.value()
             elif kind == "days":
-                m.parse_days(w.text(), m.num_days(self.cfg))
-                r[key] = w.text().strip()
+                r[key] = w.text()
             elif kind == "int":
                 r[key] = w.value()
             elif kind == "weekday":
@@ -420,8 +425,7 @@ class FixedDialog(FormDialog):
     def __init__(self, parent, cfg):
         super().__init__(parent, "Add fixed assignment")
         self.cfg = cfg
-        self.days = QLineEdit("1")
-        self.days.setPlaceholderText("e.g. 3, 7-9")
+        self.days = DayPicker(int(cfg["year"]), int(cfg["month"]), "1")
         self.shift = QComboBox()
         for s in cfg["shifts"]:
             self.shift.addItem(s["name"], s["code"])
@@ -433,7 +437,7 @@ class FixedDialog(FormDialog):
         self.finish()
 
     def collect(self):
-        days = m.parse_days(self.days.text(), m.num_days(self.cfg))
+        days = self.days.days()
         if not days:
             raise ValueError("Enter at least one day")
         return [{"day": d, "shift": self.shift.currentData(), "doctor": self.doc.currentText()} for d in days]
