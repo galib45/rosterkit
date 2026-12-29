@@ -86,7 +86,7 @@ against for the next two months.
    - the **report**: `report.check(cfg, roster)` as JSON and `report.stats(...)`,
    - `model.describe(cfg, rule)` for every rule (these strings are shown in the UI),
    - `model.parse_days` / `format_days` / `select_days` outputs for tricky inputs.
-3. Make configs on purpose: the January 2027 template; a config with each rule type alone; a
+3. Make configs on purpose: the demo template; a config with each rule type alone; a
    deliberately infeasible one (to test conflict diagnosis); one with a `not_joined` doctor; one in a
    28-day February; one with a covered-doctor pair (`pair_same_day`).
 
@@ -327,7 +327,7 @@ Port in this order. Each row is a reasonably self-contained unit.
 | 4 | `importer.py` | `importer.zig` | Shift-name matching, `Dr.` prefix stripping. |
 | 5 | `solver.py` | `solver.zig` + `native/` | Section 7. The big one. |
 | 6 | `report.py` | `report.zig` | Section 9. Keep it independent of the solver. |
-| 7 | `defaults.py` | `defaults.zig` or a JSON file | Embed the January 2027 template as a JSON file with `@embedFile`. Much simpler than porting the Python helper code. |
+| 7 | `defaults.py` | `defaults.zig` or a JSON file | Embed the demo template as a JSON file with `@embedFile`. Much simpler than porting the Python helper code. |
 | 8 | `pdf_export.py` | `pdf.zig` | Section 11. |
 | 9 | `gui.py`, `daypicker.py`, `welcome.py`, `recents.py` | `ui/*.zig` | Section 10. |
 

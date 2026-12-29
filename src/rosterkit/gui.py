@@ -609,7 +609,7 @@ class MainWindow(QMainWindow):
     def _actions(self):
         SP = QStyle.StandardPixmap
         self.a_new = self._act("&New project...", self.new_project, SP.SP_FileIcon, "Ctrl+N")
-        self.a_new_def = self._act("New project from &January 2027 template", self.new_default_cfg, None,
+        self.a_new_def = self._act("New project from &demo template", self.new_default_cfg, None,
                                    "Ctrl+Shift+N")
         self.a_open = self._act("&Open project...", lambda: self.open_project(), SP.SP_DialogOpenButton,
                                 "Ctrl+O")
@@ -1153,7 +1153,7 @@ class MainWindow(QMainWindow):
             button("Clear all", self.fixed_clear), None,
             button("Lock doctor from roster...", self.lock_doctor)))
         v.addWidget(hint("Fixed assignments are always kept by the solver. 'Lock doctor from roster' freezes a "
-                         "doctor's whole current schedule (e.g. Galib/Atiya); single days can be pinned in "
+                         "doctor's whole current schedule (e.g. Avery/Blake); single days can be pinned in "
                          "the Roster tab."))
         self.fixed_t = make_table(["Day", "Date", "Shift", "Doctor"], stretch=3)
         QShortcut(QKeySequence.StandardKey.Delete, self.fixed_t, self.fixed_del)
@@ -1774,7 +1774,7 @@ class MainWindow(QMainWindow):
 
     def new_default_cfg(self):
         if self._confirm_discard():
-            self._activate(project.from_cfg(default_config(), "January 2027 template"), None, dirty=True)
+            self._activate(project.from_cfg(default_config(), "Demo template"), None, dirty=True)
 
     def open_project(self, path: str | None = None, title: str = "Open project"):
         if not self._confirm_discard():

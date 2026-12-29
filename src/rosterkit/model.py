@@ -6,12 +6,12 @@ A configuration is a plain JSON-serialisable dict:
   "year": 2027, "month": 1,
   "shifts":   [{"code": "M", "name": "Morning", "hours": 7}, ...],
   "coverage": {"M": [1,1,1,1,1,1,1], ...},      # required count per weekday, Mon..Sun
-  "doctors":  [{"name": "Sohan", "balanced": true}, ...],
+  "doctors":  [{"name": "Casey", "balanced": true}, ...],
   "balance":  {"max_spread": 1, "weight": 100},  # hours balance among balanced doctors
-  "fixed":    [{"day": 1, "shift": "M", "doctor": "Galib"}, ...],
+  "fixed":    [{"day": 1, "shift": "M", "doctor": "Avery"}, ...],
   "rules":    [{"type": "unavailable", "enabled": true, "note": "", ...}, ...],
   "solver":   {"time_limit": 30, "workers": 8},
-  "roster":   {"1": {"M": ["Galib"], "N": ["Sohan"], "O": []}, ...}   # last solution
+  "roster":   {"1": {"M": ["Avery"], "N": ["Casey"], "O": []}, ...}   # last solution
 }
 """
 

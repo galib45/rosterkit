@@ -1,20 +1,24 @@
-"""January 2027 configuration extracted from the roster summary and data.json.
+"""Demo template: a small January 2027 roster that shows every rule type and feature.
 
-Shift hours come from data.json: Morning 7 h, Night 17 h, Outdoor 6 h.
+Every doctor name below is invented. What each part demonstrates:
 
-Atiya is sick; Galib actually performs her duties. This is modelled with rules
-(derived from the January data.json roster) instead of locked assignments:
-  - Atiya: no Nights. Galib: no Night on Saturdays, Nights preferably on Mon/Wed.
-  - They may only share a day as Atiya Morning + Galib Night, or both Outdoor on
-    Saturdays (Galib sees double patients). On Galib's off days Atiya may work.
-  - Their combined hours lie within 2 x the balanced doctors' range (e.g. 262-264 h).
+  * Shifts and coverage: Morning 7 h, Night 17 h, Outdoor 6 h; Outdoor is not staffed on Fridays.
+  * Balancing: balanced doctors share the hours evenly (spread cap 1 h); Avery and Blake are not
+    balanced individually but as a pair (see "Group workload").
+  * unavailable: leave as a day range, a day list, whole weekdays, single shifts, a soft
+    ("rather not") variant, and "not yet joined" (blocks the days, prorates the soft workload target).
+  * require / prefer: a hard requirement, a soft requirement, and weighted preferences.
+  * max_per_week, max_on_days, shift_count (hard and soft), hours_range.
+  * forbid_sequence: hard and soft, for everyone or for a subset of doctors.
+  * pair_same_day + group_hours: Blake covers Avery's duties.
+  * fixed: two pinned assignments.
 """
 
 import copy
 import datetime as dt
 
 MON, TUE, WED, THU, FRI, SAT, SUN = range(7)
-MOVABLE = ["Sohan", "Zakaria", "Khushi", "Sharnali", "Toukir", "Kushal"]
+MOVABLE = ["Casey", "Devon", "Emery", "Frankie", "Gray", "Harper"]
 
 
 def _r(rtype, note="", **kw):
@@ -38,66 +42,79 @@ DEFAULT_CONFIG = {
         "O": [2, 2, 2, 2, 0, 2, 2],
     },
     "doctors": [
-        {"name": "Galib", "balanced": False},
-        {"name": "Atiya", "balanced": False},
-        {"name": "Sohan", "balanced": True},
-        {"name": "Zakaria", "balanced": True},
-        {"name": "Khushi", "balanced": True},
-        {"name": "Sharnali", "balanced": True},
-        {"name": "Toukir", "balanced": True},
-        {"name": "Kushal", "balanced": True},
+        {"name": "Avery", "balanced": False},
+        {"name": "Blake", "balanced": False},
+        {"name": "Casey", "balanced": True},
+        {"name": "Devon", "balanced": True},
+        {"name": "Emery", "balanced": True},
+        {"name": "Frankie", "balanced": True},
+        {"name": "Gray", "balanced": True},
+        {"name": "Harper", "balanced": True},
     ],
     "balance": {"max_spread": 1, "weight": 100},
-    "fixed": [],
+    # Pinned cells (Fixed assignments tab)
+    "fixed": [
+        {"day": 3, "shift": "O", "doctor": "Harper"},
+        {"day": 20, "shift": "M", "doctor": "Gray"},
+    ],
     "rules": [
-        # --- leave and eligibility ---
-        _r("unavailable", "Sohan off Jan 15-19", doctors=["Sohan"], days="15-19", weekdays=[], shifts=[]),
-        _r("unavailable", "Zakaria off Jan 1-15 (except Night Jan 2)", doctors=["Zakaria"],
-           days="1, 3-15", weekdays=[], shifts=[]),
-        _r("unavailable", "Zakaria only Night on Jan 2", doctors=["Zakaria"], days="2", weekdays=[],
-           shifts=["M", "O"]),
-        _r("require", "Zakaria Night Jan 2", doctors=["Zakaria"], days="2", weekdays=[], shifts=["N"]),
-        _r("unavailable", "Zakaria off Jan 23", doctors=["Zakaria"], days="23", weekdays=[], shifts=[]),
-        _r("unavailable", "Khushi off Jan 2 and Jan 21-25", doctors=["Khushi"], days="2, 21-25",
+        # --- unavailable / off: every way to say "not available" ---
+        _r("unavailable", "Casey on leave Jan 15-19 (a day range)", doctors=["Casey"], days="15-19",
            weekdays=[], shifts=[]),
-        _r("unavailable", "Khushi no Fridays", doctors=["Khushi"], days="", weekdays=[FRI], shifts=[]),
-        _r("unavailable", "Khushi no Night on Sat/Mon/Wed", doctors=["Khushi"], days="",
+        _r("unavailable", "Devon not yet joined: duty starts Jan 10 (soft, prorated target)",
+           doctors=["Devon"], absence="not_joined", days="1-9", weekdays=[], shifts=[]),
+        _r("unavailable", "Emery off Jan 2 and Jan 21-25 (a day list with a range)", doctors=["Emery"],
+           days="2, 21-25", weekdays=[], shifts=[]),
+        _r("unavailable", "Emery never works Fridays (weekday filter)", doctors=["Emery"], days="",
+           weekdays=[FRI], shifts=[]),
+        _r("unavailable", "Emery no Night on Mon/Wed/Sat (weekdays + shift)", doctors=["Emery"], days="",
            weekdays=[MON, WED, SAT], shifts=["N"]),
-        _r("max_per_week", "NEW: Khushi at most 1 Night per week (Sat-Fri)", doctors=["Khushi"],
+        _r("unavailable", "Frankie never works Nights (shift filter)", doctors=["Frankie"], days="",
+           weekdays=[], shifts=["N"]),
+        _r("unavailable", "Gray off Jan 10", doctors=["Gray"], days="10", weekdays=[], shifts=[]),
+        _r("unavailable", "Gray would rather avoid Thursdays (soft: penalised, not forbidden)",
+           doctors=["Gray"], days="", weekdays=[THU], shifts=[], mode="soft", weight=8),
+        _r("unavailable", "Harper off Jan 16-17", doctors=["Harper"], days="16-17", weekdays=[],
+           shifts=[]),
+        # --- required assignment ---
+        _r("require", "Casey must work Morning on Jan 4 (hard)", doctors=["Casey"], days="4",
+           weekdays=[], shifts=["M"], mode="hard"),
+        _r("require", "Harper should work Morning on Jan 12 (soft)", doctors=["Harper"], days="12",
+           weekdays=[], shifts=["M"], mode="soft", weight=6),
+        # --- preferences (soft, weighted) ---
+        _r("prefer", "Emery prefers Night on Tuesdays", doctors=["Emery"], days="", weekdays=[TUE],
+           shifts=["N"], weight=5),
+        _r("prefer", "Casey prefers Friday Nights (Jan 15 is on leave, so it is missed)",
+           doctors=["Casey"], days="", weekdays=[FRI], shifts=["N"], weight=10),
+        # --- limits ---
+        _r("max_per_week", "Emery at most 1 Night per week (weeks run Sat-Fri)", doctors=["Emery"],
            shifts=["N"], max=1, week_start=SAT),
-        _r("prefer", "Khushi prefers Night on Tuesdays", doctors=["Khushi"], days="",
-           weekdays=[TUE], shifts=["N"], weight=5),
-        _r("unavailable", "Sharnali off Jan 1, 10 and 15", doctors=["Sharnali"], days="1, 10, 15",
-           weekdays=[], shifts=[]),
-        _r("unavailable", "Sharnali no Nights", doctors=["Sharnali"], days="", weekdays=[], shifts=["N"]),
-        _r("unavailable", "Kushal off Jan 1, 10 and 15", doctors=["Kushal"], days="1, 10, 15",
-           weekdays=[], shifts=[]),
-        _r("unavailable", "Toukir off Jan 16-17", doctors=["Toukir"], days="16-17", weekdays=[], shifts=[]),
-        _r("unavailable", "Toukir no Thursdays", doctors=["Toukir"], days="", weekdays=[THU], shifts=[]),
-        # --- additional scheduling rules ---
-        _r("prefer", "Sohan prefers Friday Nights (on leave Jan 15)", doctors=["Sohan"], days="",
-           weekdays=[FRI], shifts=["N"], weight=10),
         _r("max_on_days", "At most 1 Friday Morning per doctor", doctors=[], days="", weekdays=[FRI],
            shifts=["M"], max=1),
+        _r("shift_count", "Gray works 3 to 6 Nights in the month (hard range)", doctors=["Gray"],
+           shifts=["N"], min=3, max=6, mode="hard"),
+        _r("shift_count", "Harper should have 4 to 8 Outdoor shifts (soft range)", doctors=["Harper"],
+           shifts=["O"], min=4, max=8, mode="soft", weight=5),
+        _r("hours_range", "Gray's monthly hours stay between 120 and 140", doctors=["Gray"], min=120,
+           max=140),
+        # --- rest rules: day -> next day ---
         _r("forbid_sequence", "No consecutive Nights for anyone", doctors=[], first=["N"], then=["N"],
            mode="hard", weight=10),
-        _r("forbid_sequence", "No Morning immediately after Night (movable doctors)", doctors=MOVABLE,
+        _r("forbid_sequence", "No Morning right after a Night (movable doctors)", doctors=MOVABLE,
            first=["N"], then=["M"], mode="hard", weight=10),
-        _r("forbid_sequence", "Minimise any duty following a Night (movable doctors)", doctors=MOVABLE,
-           first=["N"], then=[], mode="soft", weight=10),
-        # --- Atiya is sick: Galib covers her duties ---
-        _r("unavailable", "Atiya no Nights", doctors=["Atiya"], days="", weekdays=[], shifts=["N"],
-           mode="hard", weight=5),
-        _r("unavailable", "Galib no Night on Saturdays", doctors=["Galib"], days="", weekdays=[SAT],
-           shifts=["N"], mode="hard", weight=5),
-        _r("prefer", "Galib prefers Nights on Mon/Wed", doctors=["Galib"], days="",
-           weekdays=[MON, WED], shifts=["N"], weight=5),
-        _r("pair_same_day", "Galib covers Atiya (same day: Atiya M + Galib N; Sat: both Outdoor)",
-           a="Atiya", b="Galib", combos=[{"a": "M", "b": "N", "weekdays": []},
+        _r("forbid_sequence", "Minimise any duty after a Night (movable doctors, soft)",
+           doctors=MOVABLE, first=["N"], then=[], mode="soft", weight=10),
+        # --- Blake covers Avery's duties ---
+        _r("unavailable", "Avery no Nights (the covered doctor)", doctors=["Avery"], days="",
+           weekdays=[], shifts=["N"]),
+        _r("unavailable", "Blake no Night on Saturdays", doctors=["Blake"], days="", weekdays=[SAT],
+           shifts=["N"]),
+        _r("pair_same_day", "Blake covers Avery (same day: Avery M + Blake N; Sat: both Outdoor)",
+           a="Avery", b="Blake", combos=[{"a": "M", "b": "N", "weekdays": []},
                                          {"a": "O", "b": "O", "weekdays": [SAT]}],
            workday_weight=10),
-        _r("group_hours", "Galib + Atiya balanced as two doctors (combined = 2 x balanced range)",
-           doctors=["Galib", "Atiya"], tolerance=0),
+        _r("group_hours", "Avery + Blake balanced together as two doctors (combined = 2 x range)",
+           doctors=["Avery", "Blake"], tolerance=0),
     ],
     "solver": {"time_limit": 60, "workers": 8},
     "roster": {},
@@ -105,6 +122,7 @@ DEFAULT_CONFIG = {
 
 
 def default_config() -> dict:
+    """The demo template as a fresh, independent config."""
     return copy.deepcopy(DEFAULT_CONFIG)
 
 

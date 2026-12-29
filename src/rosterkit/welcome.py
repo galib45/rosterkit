@@ -38,7 +38,7 @@ class WelcomePage(QWidget):
         right.addWidget(QLabel("<b>Start</b>"))
         for text, sig in (("New project...", self.new_project), ("Open project...", self.open_dialog),
                           ("Import roster app data.json...", self.import_data_json),
-                          ("New project from January 2027 template", self.new_template)):
+                          ("New project from demo template", self.new_template)):
             b = QPushButton(text)
             b.clicked.connect(sig)
             right.addWidget(b)

@@ -12,8 +12,8 @@ DATA = Path(__file__).parent / "data" / "sample_data.json"
 
 
 def _cfg(sample_cfg):
-    sample_cfg["roster"] = {"1": {"M": ["Galib"], "N": ["Sohan"], "O": []},
-                            "2": {"M": [], "N": ["Galib"], "O": ["Sohan", "Zakaria"]}}
+    sample_cfg["roster"] = {"1": {"M": ["Avery"], "N": ["Casey"], "O": []},
+                            "2": {"M": [], "N": ["Avery"], "O": ["Casey", "Devon"]}}
     return sample_cfg
 
 
@@ -76,16 +76,16 @@ def test_assignments_dedupe_and_float_hours(sample_cfg):
     r["assignments"] = r["assignments"] + copy.deepcopy(r["assignments"])
     out = project.to_cfg(p, r["id"])
     assert out["shifts"][0]["hours"] == 7
-    assert out["roster"]["1"]["M"] == ["Galib"]
+    assert out["roster"]["1"]["M"] == ["Avery"]
 
 
 def test_sample_data_json_importable():
     cfg = blank_config(2026, 12)
-    cfg["doctors"] = [{"name": n, "balanced": True} for n in ("Khushi", "Sohan", "Toukir")]
+    cfg["doctors"] = [{"name": n, "balanced": True} for n in ("Emery", "Casey", "Harper")]
     entry = importer.list_rosters(DATA)[0]
     y, mo, roster, _w = importer.convert(cfg, entry)
     assert (y, mo) == (2026, 12)
-    assert roster["1"]["O"] == ["Sohan", "Toukir"]
+    assert roster["1"]["O"] == ["Casey", "Harper"]
 
 
 def _two_months(sample_cfg):
@@ -93,17 +93,17 @@ def _two_months(sample_cfg):
     r1 = project.roster_ids(p)[0][0]
     r2 = project.add_roster(p, 2027, 2)
     c2 = project.to_cfg(p, r2)
-    c2["roster"] = {"1": {"M": ["Galib"], "N": [], "O": []}}
-    c2["fixed"] = [{"day": 2, "shift": "M", "doctor": "Galib"}]
+    c2["roster"] = {"1": {"M": ["Avery"], "N": [], "O": []}}
+    c2["fixed"] = [{"day": 2, "shift": "M", "doctor": "Avery"}]
     project.store_cfg(p, r2, c2)
     return p, r1, r2
 
 
 def test_rename_doctor_applies_to_other_months(sample_cfg):
     p, r1, r2 = _two_months(sample_cfg)
-    project.rename_doctor(p, "Galib", "Gx")
+    project.rename_doctor(p, "Avery", "Gx")
     c1 = project.to_cfg(p, r1)
-    c1["doctors"] = [{**d, "name": "Gx"} if d["name"] == "Galib" else d for d in c1["doctors"]]
+    c1["doctors"] = [{**d, "name": "Gx"} if d["name"] == "Avery" else d for d in c1["doctors"]]
     project.store_cfg(p, r1, c1)
     c2 = project.to_cfg(p, r2)
     assert c2["roster"]["1"]["M"] == ["Gx"]
@@ -117,13 +117,13 @@ def test_rename_shift_code_applies_to_other_months(sample_cfg):
     assert [s["code"] for s in c1["shifts"]][0] == "X"
     project.store_cfg(p, r1, c1)
     c2 = project.to_cfg(p, r2)
-    assert c2["roster"]["1"]["X"] == ["Galib"] and c2["fixed"][0]["shift"] == "X"
+    assert c2["roster"]["1"]["X"] == ["Avery"] and c2["fixed"][0]["shift"] == "X"
 
 
 def test_store_prunes_stale_fixed_in_other_months(sample_cfg):
     p, r1, r2 = _two_months(sample_cfg)
     c1 = project.to_cfg(p, r1)
-    c1["doctors"] = [d for d in c1["doctors"] if d["name"] != "Galib"]
+    c1["doctors"] = [d for d in c1["doctors"] if d["name"] != "Avery"]
     project.store_cfg(p, r1, c1)
     assert project.to_cfg(p, r2)["fixed"] == []
 

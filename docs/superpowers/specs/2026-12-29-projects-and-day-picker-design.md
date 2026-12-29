@@ -1,7 +1,7 @@
 # Projects, blank startup, and day picker - design
 
 ## Intent
-The app currently launches pre-loaded with the January 2027 template (`MainWindow.__init__` sets
+The app currently launches pre-loaded with the demo template (`MainWindow.__init__` sets
 `self.cfg = default_config()`). It should launch blank, with a welcome screen offering recent projects.
 Work is organised as *projects*: one organization with shared positions/doctors/shifts/rules and many
 monthly rosters. Separately, the rule dialog's "Days of month" text box becomes a visual multi-select
@@ -9,7 +9,7 @@ day picker.
 
 ## Goals
 - Launch to a welcome screen: Recent projects, Open project, New project, Import roster app data.json,
-  New from January 2027 template (optional).
+  New from demo template (optional).
 - Versioned project file `.rsproj.json` based on the roster app's `data.json` layout
   (organization: positions, employees, shifts, rosters with assignments) plus our extras: `rules`,
   `coverage`, `balance`, `solver`, per-roster `fixed`.

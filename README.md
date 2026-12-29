@@ -11,7 +11,7 @@ uv run --group dev pytest        # run the tests (RS_SKIP_SLOW=1 skips the solve
 
 ## Projects
 The app starts empty. The welcome screen offers **Recent projects**, **New project**, **Open project**,
-**Import roster app data.json** and an optional **January 2027 template**.
+**Import roster app data.json** and an optional **demo template**.
 
 A project (`.rsproj.json`) is one organization with shared doctors, shifts, rules, coverage and
 balance settings, plus one roster per month (toolbar **Month** box, **New month...**). The file uses the
@@ -51,27 +51,25 @@ entries like `2, 21-25`; nothing selected means every day.
 
 If the problem is infeasible, the app automatically finds a **minimal set of conflicting rules**.
 
-## January 2027 template
-Taken from the roster summary and data.json. Shift hours: Morning 7 h, Night 17 h, Outdoor 6 h.
-The defaults include Doctor A's rule: **at most 1 Night per week, weeks running Sat-Fri**.
-Unavailable/off rules can be either **Leave / day off** or **Not yet joined / apprenticeship**;
-the latter blocks all duty on those days and prorates the doctor's soft workload target to active days.
+## Demo template
+**New project from demo template** (welcome screen or File menu) loads a small January 2027 roster with
+eight invented doctors, built to show every feature. Shifts: Morning 7 h, Night 17 h, Outdoor 6 h
+(no Outdoor on Fridays). Open the Rules tab to see each example, then press Solve.
 
-Preferences are positive rules of type **Prefer assignment (soft)**: choose the doctor(s), shift(s),
-preferred weekdays (or days) and a weight. Each selected day the doctor does not work that shift is
-penalised, so the solver meets as many as it can without breaking hard rules.
-- Doctor A prefers Night on Tuesdays (weight 5).
-- Doctor B prefers Friday Nights (weight 10); Jan 15 is missed because they are on leave Jan 15-19.
-- Doctor C prefers Nights on Mon/Wed (weight 5).
+| Feature | Example in the template |
+|---|---|
+| Unavailable / off | Casey on leave Jan 15-19 (range); Emery off "2, 21-25" (list + range) and never Fridays (weekday filter); Frankie never works Nights (shift filter) |
+| Not yet joined / apprenticeship | Devon starts Jan 10: blocks Jan 1-9 and prorates the soft workload target |
+| Soft unavailable | Gray would rather avoid Thursdays (penalised, not forbidden) |
+| Required assignment | Casey must work Morning Jan 4 (hard); Harper should work Morning Jan 12 (soft) |
+| Prefer assignment | Emery prefers Tuesday Nights (weight 5); Casey prefers Friday Nights (weight 10) |
+| Max shifts per week | Emery at most 1 Night per week, weeks running Sat-Fri |
+| Max shifts on selected days | At most 1 Friday Morning per doctor |
+| Shift count | Gray works 3-6 Nights (hard); Harper should have 4-8 Outdoor shifts (soft) |
+| Total hours range | Gray stays within 120-140 h |
+| Forbidden sequence | No consecutive Nights (everyone); no Morning after Night and a soft "minimise any duty after Night" (selected doctors) |
+| Covered doctor + group workload | Blake covers Avery's duties; the pair is balanced together as two doctors |
+| Fixed assignments | Harper Outdoor on Jan 3 and Gray Morning on Jan 20 are pinned |
+| Balancing | Six balanced doctors share hours within a 1 h spread |
 
-Doctor D is sick and Doctor C actually does their duties. This is modelled with rules rather than locked
-assignments:
-- Doctor D: no Nights. Doctor C: no Nights on Saturdays.
-- **Covered doctor (shared days)**: Doctor D + Doctor C may share a day only as Doctor D Morning + Doctor C Night,
-  or both Outdoor on Saturdays. On Doctor C's off days Doctor D may work. The soft weight (10) minimises
-  Doctor C's real working days, so the solver aligns Doctor D's duties with theirs.
-- **Group workload**: Doctor C + Doctor D are balanced together as two doctors, so their combined hours sit
-  inside 2 x the balanced range (e.g. 262-264 h when the others work 131-132 h).
-
-The solver starts from the current/imported roster when one is present, and falls back to finding a
-minimal conflicting set of rules when no roster satisfies the hard constraints.
+The template is a normal project: edit anything, or use it as a starting point.

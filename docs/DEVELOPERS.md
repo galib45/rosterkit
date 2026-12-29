@@ -8,7 +8,7 @@ This document explains how the roster solver works, how to extend it, and what t
 
 Rule simplification is feasible and low risk. Rules are plain data, and the day selector is already parsed by `parse_days()` and displayed by `format_days()` in `model.py`. Merging `days="1-2"` and `days="3"` into `days="1-3"` needs **no solver changes** — just a canonicalisation pass over `cfg["rules"]`.
 
-**Example from the current defaults:** rules #2 `Zakaria: off – day 1, 3-15` and #5 `Zakaria: off – day 23` are identical except for `days`, so they merge into `day 1, 3-15, 23` (25 rules → 24).
+**Example from the current defaults:** rules #2 `Devon: off – day 1, 3-15` and #5 `Devon: off – day 23` are identical except for `days`, so they merge into `day 1, 3-15, 23` (25 rules → 24).
 
 ### Safe merge rule
 
@@ -36,7 +36,7 @@ Only merge rules where:
 5. Leave disabled rules alone. Don't merge hard with soft or different weights — that changes the objective. Also dedupe exact duplicates (same fields and same day set).
 6. Run `validate()` before and after.
 
-A separate optional transform could combine rules with **identical days but different doctors** (e.g. Sharnali and Kushal both off on 1, 10, 15). That is semantically sound too, but it reduces per-rule control, so it should stay off by default.
+A separate optional transform could combine rules with **identical days but different doctors** (e.g. Frankie and Gray both off on 1, 10, 15). That is semantically sound too, but it reduces per-rule control, so it should stay off by default.
 
 ### UX and side effects
 
@@ -82,7 +82,7 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
 | `model.py` | 413 | Config schema, `RULE_TYPES` metadata, day/weekday parsing, active/not-joined days, rule descriptions, validation, load/save |
 | `solver.py` | 430 | `_Builder` (CP-SAT variables/constraints, full-month hard balance + part-month soft target), `Solver` (run, warm start, multi-worker solve, stop, live progress, infeasibility core) |
 | `report.py` | 249 | Independent pass/fail checks (full-month balance plus part-month soft target), workload stats, text report. Never imports the solver |
-| `defaults.py` | 123 | January 2027 config (`default_config`) and empty starter config (`blank_config`); `_r()` helper builds rules |
+| `defaults.py` | 141 | demo template (`default_config`) and empty starter config (`blank_config`); `_r()` helper builds rules |
 | `importer.py` | 77 | Converts roster-app `data.json` into a roster dict |
 | `pdf_export.py` | 104 | Qt `QPdfWriter` + HTML: page 1 by day, page 2 by doctor |
 | `gui.py` | 1969 | PySide6 `MainWindow` (welcome page, projects, month switching), tabs, dialogs, background solving, undo/redo, roster changes view, progress status, highlighting |
@@ -100,12 +100,12 @@ project.py: project file (many months) <──► cfg (one month); welcome.py/re
   "year": 2027, "month": 1,
   "shifts": [{"code": "M", "name": "Morning", "hours": 7}],
   "coverage": {"M": [1, 1, 1, 1, 1, 1, 1]},
-  "doctors": [{"name": "Sohan", "balanced": true}],
+  "doctors": [{"name": "Casey", "balanced": true}],
   "balance": {"max_spread": 1, "weight": 100},
-  "fixed": [{"day": 1, "shift": "M", "doctor": "Galib"}],
+  "fixed": [{"day": 1, "shift": "M", "doctor": "Avery"}],
   "rules": [{"type": "unavailable", "enabled": true, "note": "", "...": "..."}],
   "solver": {"time_limit": 60, "workers": 8},
-  "roster": {"1": {"M": ["Khushi"], "N": [], "O": []}}
+  "roster": {"1": {"M": ["Emery"], "N": [], "O": []}}
 }
 ```
 
@@ -166,7 +166,7 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 - State: `self.project` / `self.roster_id` (open project and active month; `None` on the welcome page), `self.cfg` (active month), `self.path` (native project file, `None` for converted/new), `self.dirty`, `self.busy`, `self.roster_prev`; `changed()` records history and dirty state, `refresh_all()` rebuilds every tab after load.
 - Startup / projects:
   - The app starts on `WelcomePage` (central `QStackedWidget`: welcome page / tabs) with `self.cfg = blank_config()` and no project; project-bound actions are disabled until one is open (`_project_widgets`).
-  - **New project** (Ctrl+N) asks for a name and creates `project.new_project`; **New project from January 2027 template** uses `project.from_cfg(default_config())`. Both start dirty until saved.
+  - **New project** (Ctrl+N) asks for a name and creates `project.new_project`; **New project from demo template** uses `project.from_cfg(default_config())`. Both start dirty until saved.
   - **Open project** (Ctrl+O, Open recent, welcome list, **Import roster app data.json**) goes through `open_project()` -> `project.load`; failures show an error and leave the current state untouched (`_activate` projects first and only then assigns state). Legacy single-month configs and plain `data.json` are converted, opened dirty with `path=None`, kept out of recents, and Save refuses to overwrite the original (`_legacy_source`).
   - **Month box / New month** (toolbar, Ctrl+M): `switch_roster()` stores the active month into the project and loads another (dirty state is preserved, undo history reset). Changing the month in the Shifts tab is refused if another roster already has that month. Month, project and open actions are disabled while a solve runs.
   - **Save** stores the active month and writes the project (`.rsproj.json`); recents are kept in `QSettings` (`recent_projects`, max 10, missing files pruned).
@@ -189,7 +189,7 @@ For `not_joined` unavailable rules, `check()` verifies no duty on those days and
 3. Add validation in `validate()` if the type has special constraints.
 4. Add `_r_<type>(self, r, label)` in `solver.py`. Use `m.rule_doctors`, `m.rule_shifts`, `m.select_days`; hard constraints go through `self.group(label)` + `OnlyEnforceIf(g)`; soft ones append to `self.penalties`.
 5. Add a check branch in `report.check()`.
-6. Add a default rule only if the January scenario needs it; run `uvx -q pyflakes src` and a real solve.
+6. Add a demo rule only if the template should showcase it; run `uvx -q pyflakes src` and a real solve.
 
 If the rule needs a **new field kind** (not one of the existing eleven, e.g. `absence`), add widget creation in `RuleDialog._build()` and extraction in `RuleDialog.collect()`.
 
